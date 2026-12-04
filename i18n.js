@@ -1,6 +1,16 @@
 /* AskON OS — ترجمة الواجهة إلى الإنجليزية. المفتاح = النص العربي كما يظهر في الواجهة. */
 window.ASKON_I18N = {
 dict: {
+/* AskON OS v1 */
+'AskON OS | غرفة العمليات':'AskON OS | Operations room','غرفة العمليات':'Operations room','جرّب النسخة التجريبية':'Try the demo','مساحة العمل':'Workspace','لوح الأفكار':'Ideas board','الوحدات':'Units',
+'تنبيهات':'Alerts','كل المهام':'All tasks','عاجلة أو متأخرة':'Urgent or late','إعادة الضبط':'Reset','مهمة بهذا اليوم':'Task on this day','ملاحظة مفصّلة':'Detailed note',
+'قالب إجراء (اختياري)':'Procedure template (optional)','بدون قالب':'No template','SOP-002 · جلسة اكتشاف احتياجات العميل':'SOP-002 · Client discovery session',
+'SOP-003 · إعداد العرض الفني والمالي':'SOP-003 · Technical and financial proposal','MP-005 · قائمة اللقطات وأمر العمل':'MP-005 · Shot list and work order',
+'العنوان':'Title','تثبيت في أعلى اللوح':'Pin to the top of the board','اللون':'Colour','ملصق':'Sticker','بيانات العضو':'Member details','الاسم':'Name','المسمّى الوظيفي':'Job title',
+'صلاحية مدير نظام':'System admin rights','نسخة تجريبية: البيانات وهمية ولا تُحفظ':'Demo: sample data, nothing is saved','الوضع الليلي':'Dark mode','نسخة احتياطية':'Backup',
+'القائمة':'Menu','ابحث في المهام…':'Search tasks…','ابحث في المهام':'Search tasks','ملخص':'Summary','التقويم':'Calendar','فكرة سريعة… اضغط Enter للإضافة':'Quick idea… press Enter to add',
+'الفريق':'Team','{d}: {n} مهام':'{d}: {n} tasks','مثال: تصوير مقابلات الحملة':'e.g. Film the campaign interviews','مثال: كنف في سوريا':'e.g. Kanaf in Syria','تسليم اليوم':'Due today',
+'إعدادات الاتصال غير مكتملة. انسخ config.example.js إلى config.js وضع فيه رابط Supabase والمفتاح العام.':'Connection settings are incomplete. Copy config.example.js to config.js and add the Supabase URL and public key.',
 /* دخول وعام */
 'يتطلب هذا النظام تفعيل JavaScript.':'This system requires JavaScript to be enabled.',
 'خليك عم تسأل':'Keep asking.',
@@ -93,6 +103,7 @@ dict: {
 'اكتب هنا…':'Type here…','أدخل الرابط (يبدأ بـ https://)':'Enter the link (starts with https://)','رابط غير صالح':'Invalid link','نوع الرابط غير مسموح':'Link type not allowed'
 },
 patterns: [
+  [/^(\d+): (\d+) مهام$/, (d, n) => d + ': ' + n + ' tasks'],
   [/^تعذّر تسجيل الدخول: (.*)$/, m => 'Sign-in failed: ' + m],
   [/^تعذّر تحميل البيانات: (.*)$/, m => "Couldn't load data: " + m],
   [/^خطأ: (.*)$/, m => 'Error: ' + m],
