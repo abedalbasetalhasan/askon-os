@@ -120,7 +120,7 @@ select.input{cursor:pointer;padding-inline-end:8px}
 .top-actions{display:flex;align-items:center;gap:8px}
 .dot-badge{position:absolute;top:2px;inset-inline-start:2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent);color:#fff;font:700 .62rem/17px var(--font-num);text-align:center;border:2px solid var(--bg)}
 .dropdown{position:relative}
-.dropdown-menu{position:absolute;top:calc(100% + 8px);inset-inline-start:0;width:340px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh3);padding:8px;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top left;transition:all .22s var(--ease);z-index:70}
+.dropdown-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;width:340px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh3);padding:8px;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top left;transition:all .22s var(--ease);z-index:70}
 .dropdown.open .dropdown-menu{opacity:1;visibility:visible;transform:none}
 .dd-title{font-weight:700;font-size:.82rem;padding:6px 8px;color:var(--primary)}
 #notifList{max-height:300px;overflow-y:auto}
@@ -404,3 +404,163 @@ select.input{cursor:pointer;padding-inline-end:8px}
 .vw-desc{background:var(--surface-2);border-radius:var(--r-md);padding:14px 16px;font-size:.93rem;line-height:1.85;word-break:break-word}
 .vw-empty{color:var(--text-3);font-size:.84rem;padding:14px;border:1.5px dashed var(--border);border-radius:var(--r-md);text-align:center}
 @media(max-width:720px){.vw-meta{grid-template-columns:1fr}.vw-title{font-size:1.25rem}}
+
+/* =====================================================================
+   v3 — هوية آسكون، لغتان (RTL/LTR)، لوح التخطيط، ملصقات، مسؤولون متعددون
+   ===================================================================== */
+:root{--primary:#211029;--primary-h:#33193F;--accent:#AC2074;--accent-soft:#FBEAF3;--hot:#E0459A;
+  --sb-bg:#211029;--sb-bg2:#170A1E;--sb-text:#EDE6F2;--sb-muted:#A898B6;--sb-hover:rgba(255,255,255,.08);--sb-active:rgba(172,32,116,.34)}
+[data-theme=dark]{--primary:#A77BCB;--primary-h:#B891D8;--accent:#E0459A;--accent-soft:#3A1F2F}
+html[lang=en] body{font-family:'Outfit','IBM Plex Sans Arabic',system-ui,sans-serif}
+html,body{max-width:100%;overflow-x:clip}
+.app{overflow-x:clip}
+.content{width:100%;max-width:1640px;margin-inline:auto}
+.span2,.field.span2{grid-column:1/-1}
+
+/* REC / timecode (من هوية موقع آسكون) */
+.rec{display:inline-flex;align-items:center;gap:7px;font:500 .72rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.08em;color:var(--sb-muted);direction:ltr;unicode-bidi:isolate}
+.rec-dot{width:8px;height:8px;border-radius:50%;background:#FF3B5C;display:inline-block;box-shadow:0 0 8px #ff3b5c;animation:blink 1.3s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.sb-brand-text .rec{font:500 .68rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.06em;color:var(--sb-muted)}
+.sb-brand-text .rec span{font:inherit;letter-spacing:inherit;color:inherit}
+
+/* القائمة الجانبية بلون الهوية */
+.sidebar{background:linear-gradient(180deg,var(--sb-bg),var(--sb-bg2));border-inline-end:0;color:var(--sb-text);height:100vh;height:100dvh}
+.sb-brand .logo-img{width:42px}
+.sb-brand-text strong{color:#fff;font-size:1.05rem}
+.nav-item,.unit-item{color:var(--sb-muted)}
+.nav-item:hover,.unit-item:hover{background:var(--sb-hover);color:#fff}
+.nav-item.active{background:var(--sb-active);color:#fff}
+.nav-item.active::before{background:var(--hot)}
+.nav-item em,.unit-item em{background:rgba(255,255,255,.12);color:#EDE6F2}
+.nav-item.active em{background:var(--accent);color:#fff}
+.unit-item.active{background:var(--sb-hover);color:#fff}
+.sb-label{color:var(--sb-muted)}
+.sb-foot{border-top-color:rgba(255,255,255,.1)}
+.me-text strong{color:#fff}.me-text span{color:var(--sb-muted)}
+.sidebar .icon-btn{color:var(--sb-muted)}.sidebar .icon-btn:hover{background:var(--sb-hover);color:#fff}
+html[dir=ltr] .nav-item:hover,html[dir=ltr] .unit-item:hover{transform:translateX(3px)}
+.lang-toggle{width:auto;padding:0 12px;gap:6px;font:600 .75rem var(--font-num)}
+.lang-toggle i{width:16px;height:16px}
+
+/* شاشة الدخول */
+.login-overlay{flex-direction:column;justify-content:center;gap:22px;color:#EDE6F2;
+  background:radial-gradient(900px 520px at 85% -10%,rgba(172,32,116,.40),transparent 60%),radial-gradient(700px 420px at 0% 110%,rgba(120,60,160,.28),transparent 60%),linear-gradient(160deg,#211029,#140819)}
+.login-top{position:absolute;top:0;inset-inline:0;display:flex;justify-content:space-between;align-items:center;padding:18px 22px}
+.login-top .rec{color:#C9BBD6}
+.lang-btn{color:#EDE6F2;border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:0 14px;height:34px;font:600 .78rem var(--font-num)}
+.lang-btn:hover{background:rgba(255,255,255,.1)}.lang-btn i{width:15px;height:15px}
+.login-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
+.login-brand .logo-img{width:58px}
+.login-card .brand-name{color:#fff}.login-card .muted{color:#C9BBD6}
+.login-tag{font-weight:600;color:var(--hot);font-size:.95rem}
+.login-card .field>span{color:#CDBFD8}
+.login-card .input{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+.login-card .input:hover{border-color:rgba(255,255,255,.4)}
+.login-card .input:focus{border-color:var(--hot);box-shadow:0 0 0 3px rgba(224,69,154,.3)}
+.login-card .btn-primary{background:var(--accent);color:#fff}.login-card .btn-primary:hover:not(:disabled){background:#C2268A}
+.login-card .pw-toggle{color:#CDBFD8}
+.login-error{color:#FF8FB5}
+.login-foot{font-size:.78rem;color:#A898B6;letter-spacing:.04em}
+
+/* ---------- لوح التخطيط: 3 بطاقات + بوابة ---------- */
+.kanban{grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;scroll-snap-type:none;margin-inline:0;padding:0}
+.kanban-column{min-height:0;scroll-snap-align:none}
+.more-tile{position:relative;isolation:isolate;width:100%;min-height:74px;margin:6px 0 14px;padding:12px 16px;justify-content:flex-start;gap:14px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--border);color:var(--text);text-align:start;box-shadow:var(--sh1);transition:transform .3s var(--ease),box-shadow .3s}
+.more-tile::before,.more-tile::after{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--surface);border:1px solid var(--border);z-index:-1;transition:transform .35s var(--ease)}
+.more-tile::before{transform:translateY(6px) scale(.965)}
+.more-tile::after{transform:translateY(12px) scale(.93);opacity:.8}
+.more-tile:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
+.more-tile:hover::before{transform:translateY(8px) scale(.965) rotate(-1deg)}
+.more-tile:hover::after{transform:translateY(16px) scale(.93) rotate(1.5deg)}
+.mt-num{min-width:46px;height:46px;padding:0 6px;border-radius:14px;background:var(--accent);color:#fff;display:grid;place-items:center;font:700 1.1rem var(--font-num);flex-shrink:0}
+.mt-txt{display:flex;flex-direction:column;flex:1;line-height:1.3;min-width:0}
+.mt-txt b{font-size:.86rem}.mt-txt small{font-size:.72rem;color:var(--text-3)}
+.mt-arrow{width:18px;height:18px;color:var(--text-3)}
+html[dir=ltr] .mt-arrow{transform:scaleX(-1)}
+.modal-card.portal{max-width:1000px}
+.portal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.portal-grid .touch-move{display:block}
+.portal-grid .task-card{animation:rise .45s var(--ease) both}
+
+/* ---------- لوح الأفكار: ملصقات تفاعلية ---------- */
+.quick-note{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:5px 8px;padding-inline-start:16px;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+.quick-note:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.quick-note>i{color:var(--text-3)}
+.quick-note input{flex:1;min-width:0;border:0;background:transparent;font-size:.9rem;outline:none;height:34px}
+.nf-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.nf-chip{padding:5px 14px;border-radius:99px;border:1px solid var(--border);background:var(--surface);font-size:.78rem;font-weight:600;color:var(--text-2)}
+.nf-chip:hover{border-color:var(--text-3);color:var(--text);transform:translateY(-1px)}
+.nf-chip.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.notes-grid{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:26px 20px;padding:10px 4px}
+.note-card{--paper:#FFF3A3;--ink:#33280a;position:relative;background:var(--paper);color:var(--ink);border:0;border-top:0;border-radius:4px 4px 16px 4px;padding:28px 16px 12px;min-height:200px;margin:0;box-shadow:0 1px 1px rgba(0,0,0,.08),0 10px 18px -6px rgba(0,0,0,.28);transform:rotate(var(--rot,0deg));transition:transform .35s var(--ease),box-shadow .35s;display:flex;flex-direction:column;gap:8px;break-inside:auto}
+.note-card:hover,.note-card:focus-visible{transform:rotate(0) translateY(-8px) scale(1.025);box-shadow:0 2px 2px rgba(0,0,0,.1),0 24px 32px -10px rgba(0,0,0,.4);z-index:2}
+.note-card::before{content:'';position:absolute;bottom:0;right:0;width:28px;height:28px;background:linear-gradient(135deg,transparent 50%,rgba(0,0,0,.13) 50%);border-radius:0 0 16px 0;pointer-events:none}
+.note-yellow,.note-gold{--paper:#FFF3A3}.note-pink,.note-fuchsia{--paper:#FFC9DD}.note-blue{--paper:#BEE3FF}.note-green{--paper:#C8F0CF}.note-purple{--paper:#E1CCFF}.note-orange{--paper:#FFD7A8}
+.note-card h3{font-size:1rem;color:var(--ink);padding-inline-end:34px;word-break:break-word}
+.note-card .note-body{color:var(--ink);font-size:.86rem;max-height:150px;opacity:.9}
+.note-card .rich a{color:#0b4fa8}.note-card .rich blockquote{background:rgba(0,0,0,.06);color:inherit}.note-card .rich h3{color:inherit}
+.note-card .pill{background:rgba(0,0,0,.09);color:var(--ink)}
+.pin-btn{position:absolute;top:-12px;left:50%;transform:translateX(-50%) rotate(-14deg);width:30px;height:30px;border-radius:50%;background:#fff;color:#8a8196;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .3s var(--ease),background .2s,color .2s}
+.pin-btn i{width:15px;height:15px}
+.pin-btn:hover{transform:translateX(-50%) rotate(8deg) scale(1.15);color:var(--accent)}
+.pin-btn.on{background:var(--accent);color:#fff;transform:translateX(-50%) rotate(0)}
+.sticker{position:absolute;top:8px;inset-inline-end:10px;font-size:1.75rem;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25));transition:transform .4s var(--ease);pointer-events:none}
+.note-card:hover .sticker{transform:rotate(14deg) scale(1.28)}
+.note-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+.note-card .note-actions{opacity:0}.note-card:hover .note-actions,.note-card:focus-within .note-actions{opacity:1}
+@media(hover:none){.note-card .note-actions{opacity:1}}
+.note-card .note-actions .icon-btn{color:var(--ink)}.note-card .note-actions .icon-btn:hover{background:rgba(0,0,0,.1)}
+.reacts{display:flex;gap:4px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed rgba(0,0,0,.2)}
+.react{height:28px;min-width:32px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.55);font-size:.92rem;gap:4px;color:var(--ink);border:1px solid transparent}
+.react b{font:700 .7rem var(--font-num)}
+.react:hover{transform:scale(1.18) translateY(-2px);background:#fff}
+.react:active{transform:scale(.85)}
+.react.mine{background:#fff;border-color:rgba(0,0,0,.28);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.note-colors{display:flex;gap:10px;flex-wrap:wrap}
+.sw-note{width:36px;height:36px;border-radius:9px;background:var(--paper);border:2px solid transparent;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .2s var(--ease)}
+.sw-note:hover{transform:translateY(-3px) rotate(-5deg)}.sw-note.on{border-color:var(--text);transform:scale(1.12)}
+.stickers{display:flex;gap:6px;flex-wrap:wrap}
+.stk{width:42px;height:42px;border-radius:11px;border:1px solid var(--border);background:var(--surface);font-size:1.35rem;color:var(--text-3)}
+.stk:hover{background:var(--surface-2);transform:scale(1.14) rotate(-6deg)}
+.stk.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text)}
+
+/* ---------- مسؤولون متعددون ---------- */
+.asg{display:flex;flex-wrap:wrap;gap:6px}
+.asg-chip{gap:7px;padding:3px;padding-inline-end:12px;border:1px solid var(--border);border-radius:99px;background:var(--surface);font-size:.8rem;font-weight:500;color:var(--text-2)}
+.asg-chip i{width:14px;height:14px;display:none}
+.asg-chip:hover{border-color:var(--text-3);transform:translateY(-1px)}
+.asg-chip.on{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:700}
+.asg-chip.on i{display:inline-block}
+.av-stack{display:inline-flex;align-items:center}
+.av-stack .av{border:2px solid var(--surface);width:26px;height:26px;box-sizing:content-box}
+.av-stack .av+.av{margin-inline-start:-9px}
+.av-more{background:var(--surface-3);color:var(--text-2);font-size:.64rem}
+.who-list{display:flex;flex-wrap:wrap;gap:10px}
+.vw-row.span2{grid-column:1/-1}
+
+/* ---------- اتجاه اللغة (RTL / LTR) ---------- */
+.drawer{left:auto;inset-inline-end:0;border-inline-end:0;border-inline-start:1px solid var(--border);height:100vh;height:100dvh;transform:translateX(-104%)}
+html[dir=ltr] .drawer{transform:translateX(104%)}
+html[dir=ltr] .drawer.open{transform:none}
+.dropdown-menu{inset-inline-start:auto;inset-inline-end:0;transform-origin:top center}
+.rte-area blockquote,.rich blockquote{border-radius:8px}
+
+/* ---------- تجاوب ---------- */
+@media(max-width:1180px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){
+  html[dir=ltr] .sidebar{transform:translateX(-105%)}
+  html[dir=ltr] body.sb-open .sidebar{transform:none}
+}
+@media(max-width:720px){
+  .kanban{grid-template-columns:minmax(0,1fr);margin-inline:0;padding-inline:0}
+  .notes-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:22px 14px}
+  .login-top{padding:12px 14px}
+  .lang-toggle span{display:inline}
+  .portal-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:420px){.notes-grid{grid-template-columns:minmax(0,1fr)}}
+
+@media(max-width:720px){
+  .dropdown-menu{position:fixed;top:64px;inset-inline-start:12px;inset-inline-end:12px;width:auto;max-width:none}
+}

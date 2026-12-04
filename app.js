@@ -24,9 +24,12 @@ const UNITS = {
 };
 const PRI = {urgent:'عاجل جدًا',high:'مرتفع',medium:'متوسط',low:'عادي'};
 const STATUS = {backlog:'جديدة',in_progress:'قيد التنفيذ',review:'مراجعة الجودة',completed:'مكتملة'};
-const NOTE_COLORS = ['note-purple','note-fuchsia','note-gold'];
-const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const VIEW_TITLES = {board:'لوحة كانبان',table:'جدول المهام',calendar:'التقويم والتسليمات',notes:'ملاحظات وأفكار',team:'الفريق والوحدات'};
+const NOTE_COLORS = ['note-yellow','note-pink','note-blue','note-green','note-purple','note-orange','note-fuchsia','note-gold'];
+const NOTE_PICK = ['note-yellow','note-pink','note-blue','note-green','note-purple','note-orange'];
+const STICKERS = ['💡','🎬','📸','🎯','🔥','⭐','❤️','🚀','🎨','✅','⚡','🎤'];
+const REACTS = ['👍','❤️','🔥','💡','👏'];
+const COL_LIMIT = 3;                         // عدد البطاقات الظاهرة في كل عمود قبل «البوابة»
+const VIEW_TITLES = {board:'لوح التخطيط',table:'جدول المهام',calendar:'التقويم والتسليمات',notes:'ملاحظات وأفكار',team:'الفريق والوحدات'};
 const TEMPLATES = {
   'SOP-002':{title:'جلسة اكتشاف احتياجات العميل (Discovery)',desc:'<ul><li>تحديد المشكلة الجوهرية للعميل</li><li>تحليل الفئة المستهدفة</li><li>صياغة المخرجات المتوقعة في وثيقة</li></ul>'},
   'SOP-003':{title:'إعداد العرض الفني والمالي',desc:'<ul><li>إدراج نطاق العمل</li><li>التسعير التفصيلي</li><li>الجدول الزمني</li><li>مراجعة مدير الحسابات</li></ul>'},
@@ -52,11 +55,13 @@ const pad = n => String(n).padStart(2,'0');
 const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 let TODAY = isoDate(new Date());
 const isDateStr = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
-const fmtDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('ar',{day:'numeric',month:'short'}) : '';
+let LANG = 'ar';
+const loc = () => LANG === 'ar' ? 'ar' : 'en-GB';
+const fmtDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(loc(), {day:'numeric', month:'short'}) : '';
 const fmtSize = b => b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b/1024) + ' KB' : (b/1048576).toFixed(1) + ' MB';
 const initial = n => String(n || '?').trim().charAt(0) || '?';
 const avIdx = s => [...String(s||'')].reduce((a,c) => a + c.charCodeAt(0), 0) % 6;
-const avatar = (name, id) => `<span class="av av-${avIdx(id||name)}">${esc(initial(name))}</span>`;
+const avatar = (name, id) => `<span class="av av-${avIdx(id||name)}" title="${esc(name)}">${esc(initial(name))}</span>`;
 let iconRaf = 0;
 const icons = () => { if (iconRaf) return; iconRaf = requestAnimationFrame(() => { iconRaf = 0; if (window.lucide) window.lucide.createIcons(); }); };
 const store = {
@@ -64,7 +69,48 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
 };
 
+/* ---------- الترجمة: النص العربي هو المفتاح ---------- */
+const I18N = window.ASKON_I18N || {dict:{}, patterns:[]};
+function tr(s, p) {
+  s = String(s); let out = s;
+  if (LANG === 'en') {
+    if (I18N.dict[s] !== undefined) out = I18N.dict[s];
+    else for (const [re, fn] of I18N.patterns) { const m = s.match(re); if (m) { out = fn(...m.slice(1)); break; } }
+  }
+  return p ? out.replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? '')) : out;
+}
+const NODE_ORIG = new WeakMap(), ARABIC = /[\u0600-\u06FF]/;
+function localizeDom(root = document.body) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => {
+    const p = n.parentElement; return p && !/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName) && !p.closest('[data-nt]') ? 1 : 2; }});
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  for (const n of nodes) {
+    const orig = NODE_ORIG.has(n) ? NODE_ORIG.get(n) : n.nodeValue, key = orig.trim();
+    if (!key) continue;
+    if (!NODE_ORIG.has(n)) { if (!ARABIC.test(key)) continue; NODE_ORIG.set(n, orig); }
+    const out = LANG === 'en' && I18N.dict[key] !== undefined ? orig.replace(key, I18N.dict[key]) : orig;
+    if (n.nodeValue !== out) n.nodeValue = out;
+  }
+  $$('[placeholder],[title],[aria-label]', root).forEach(el => {
+    if (el.closest('[data-nt]')) return;
+    ['placeholder','title','aria-label'].forEach(a => {
+      if (!el.hasAttribute(a)) return; const k = 'ar' + a.replace('-', '');
+      if (el.dataset[k] === undefined) { const v = el.getAttribute(a); if (!ARABIC.test(v)) return; el.dataset[k] = v; }
+      const orig = el.dataset[k], out = LANG === 'en' && I18N.dict[orig] !== undefined ? I18N.dict[orig] : orig;
+      if (el.getAttribute(a) !== out) el.setAttribute(a, out);
+    });
+  });
+}
+function applyLangStatic() {
+  const h = document.documentElement; h.lang = LANG; h.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+  document.title = LANG === 'ar' ? 'AskON OS | نظام إدارة المهام والعمليات' : 'AskON OS | Tasks & Operations';
+  $$('[data-lang-label]').forEach(e => { e.textContent = LANG === 'ar' ? 'EN' : 'عربي'; });
+  $$('.rte-area').forEach(a => { a.dir = h.dir; if (a.dataset.phKey) a.dataset.placeholder = tr(a.dataset.phKey); });
+  localizeDom(document.body);
+}
+
 function toast(msg, type) {
+  msg = tr(msg);
   const c = byId('toasts'), t = document.createElement('div');
   t.className = 'toast' + (type ? ' ' + type : ''); t.textContent = msg; c.appendChild(t);
   requestAnimationFrame(() => t.classList.add('in'));
@@ -152,7 +198,8 @@ function buildEditor(host, placeholder) {
     <span class="rte-sep"></span>${RB('ul','list','قائمة نقطية')}${RB('ol','list-ordered','قائمة مرقّمة')}${RB('quote','quote','اقتباس')}
     <span class="rte-sep"></span>${RB('right','align-right','محاذاة لليمين')}${RB('center','align-center','توسيط')}${RB('left','align-left','محاذاة لليسار')}
     <span class="rte-sep"></span>${RB('link','link','إدراج رابط')}${RB('clear','remove-formatting','مسح التنسيق')}${RB('undo','undo-2','تراجع')}${RB('redo','redo-2','إعادة')}
-  </div><div class="rte-area empty" contenteditable="true" role="textbox" aria-multiline="true" dir="rtl" data-placeholder="${esc(placeholder || 'اكتب هنا…')}"></div></div>`;
+  </div><div class="rte-area empty" contenteditable="true" role="textbox" aria-multiline="true" dir="${document.documentElement.dir}" data-ph-key="${esc(placeholder || 'اكتب هنا…')}" data-placeholder="${esc(tr(placeholder || 'اكتب هنا…'))}"></div></div>`;
+  if (LANG === 'en') localizeDom(host);
   const area = $('.rte-area', host), pop = $('.rte-pop', host);
   let saved = null;
   const saveSel = () => { const s = getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
@@ -172,7 +219,7 @@ function buildEditor(host, placeholder) {
     else if (cmd === 'quote') ex('formatBlock', '<blockquote>');
     else if (cmd === 'color') { ex('foreColor', val || '#010101'); pop.hidden = true; }
     else if (cmd === 'link') {
-      const u = prompt('أدخل الرابط (يبدأ بـ https://)', 'https://'); if (!u) return;
+      const u = prompt(tr('أدخل الرابط (يبدأ بـ https://)'), 'https://'); if (!u) return;
       let url; try { url = new URL(u.trim()); } catch (e) { toast('رابط غير صالح', 'err'); return; }
       if (!['http:','https:','mailto:'].includes(url.protocol)) { toast('نوع الرابط غير مسموح', 'err'); return; }
       if (getSelection().toString()) ex('createLink', url.href); else ex('insertHTML', `<a href="${esc(url.href)}">${esc(url.href)}</a>`);
@@ -204,11 +251,12 @@ function buildEditor(host, placeholder) {
    الحالة
    ========================================================================== */
 const S = {
-  team:[], tasks:[], notes:[], attachments:[], attOn:true,
+  team:[], tasks:[], notes:[], attachments:[], attOn:true, v3t:true, v3n:true, noteFilter:'all', portal:null,
   view:'board', me:null, filters:{search:'',unit:'ALL',assignee:'ALL',priority:'ALL'},
   cal:new Date(new Date().getFullYear(), new Date().getMonth(), 1), calDay:new Date().getDate(), dragId:null
 };
-const D = {id:null, dirty:false, pending:[], editor:null, mode:'edit'};
+const D = {id:null, dirty:false, pending:[], editor:null, mode:'edit', assignees:[]};
+const N = {color:'note-yellow', sticker:''};
 let NE = null;          // محرر الملاحظات
 let sb = null, realtimeCh = null, reloadT = null, lastActive = Date.now(), failCount = 0, lockUntil = 0, confirmCb = null;
 const urlCache = new Map();
@@ -218,13 +266,18 @@ const fromTask = r => {
   const description = String(r.description || '').slice(0, 60000);
   return {
     id:safeId(r.id), createdAt:String(r.created_at||''), title:String(r.title||'بدون عنوان').slice(0,200), project:String(r.project||'').slice(0,120),
-    unit:UNITS[r.unit]?r.unit:'operations', assigneeId:r.assignee_id?safeId(r.assignee_id):'',
+    unit:UNITS[r.unit]?r.unit:'operations', assigneeIds:(Array.isArray(r.assignee_ids) && r.assignee_ids.length ? r.assignee_ids : (r.assignee_id ? [r.assignee_id] : [])).map(safeId).filter(Boolean).slice(0,12),
     priority:PRI[r.priority]?r.priority:'medium', status:STATUS[r.status]?r.status:'backlog',
     dueDate:isDateStr(r.due_date)?String(r.due_date).slice(0,10):'', description, descText:htmlText(toHtml(description)).slice(0,300),
     sop:Array.isArray(r.sop_checklist)&&r.sop_checklist.length===4?r.sop_checklist.map(Boolean):[false,false,false,false]
   };
 };
-const fromNote = r => ({id:safeId(r.id), title:String(r.title||'بدون عنوان').slice(0,200), content:String(r.content||'').slice(0,60000), color:NOTE_COLORS.includes(r.color)?r.color:'note-purple', unit:UNITS[r.unit]?r.unit:'strategy'});
+function cleanReactions(o) {
+  const out = {}; if (o && typeof o === 'object') for (const e of REACTS) { const a = o[e]; if (Array.isArray(a)) { const ids = [...new Set(a.map(safeId).filter(Boolean))].slice(0, 50); if (ids.length) out[e] = ids; } }
+  return out;
+}
+const fromNote = r => ({id:safeId(r.id), title:String(r.title||'بدون عنوان').slice(0,200), content:String(r.content||'').slice(0,60000), color:NOTE_COLORS.includes(r.color)?r.color:'note-yellow', unit:UNITS[r.unit]?r.unit:'strategy',
+  pinned:r.pinned===true, sticker:STICKERS.includes(r.sticker)?r.sticker:'', reactions:cleanReactions(r.reactions)});
 const fromAtt = r => ({id:safeId(r.id), taskId:safeId(r.task_id), name:String(r.name||'ملف').slice(0,160), path:String(r.path||''), size:+r.size||0, mime:String(r.mime||''), by:r.uploaded_by?safeId(r.uploaded_by):''});
 
 const me = () => S.team.find(m => m.id === S.me);
@@ -236,10 +289,10 @@ const isUrgentOrLate = t => t.status !== 'completed' && (t.priority === 'urgent'
 /* ==========================================================================
    المصادقة
    ========================================================================== */
-function setLoginError(m) { byId('loginError').textContent = m || ''; }
+function setLoginError(m) { byId('loginError').textContent = m ? tr(m) : ''; }
 function showLogin(msg) {
   document.body.classList.add('auth-pending'); byId('loginOverlay').classList.add('show');
-  setLoginError(msg); byId('loginBtn').disabled = false; byId('loginBtn').textContent = 'دخول';
+  setLoginError(msg); byId('loginBtn').disabled = false; byId('loginBtn').textContent = tr('دخول');
 }
 function hideLogin() { document.body.classList.remove('auth-pending'); byId('loginOverlay').classList.remove('show'); }
 function friendlyAuthError(m) {
@@ -251,11 +304,11 @@ function friendlyAuthError(m) {
 async function doLogin(e) {
   e.preventDefault();
   const wait = Math.ceil((lockUntil - Date.now()) / 1000);
-  if (wait > 0) return setLoginError(`تم إيقاف المحاولات مؤقتاً. أعد المحاولة بعد ${wait} ثانية`);
+  if (wait > 0) return setLoginError(tr('تم إيقاف المحاولات مؤقتاً. أعد المحاولة بعد {n} ثانية', {n: wait}));
   const email = byId('loginEmail').value.trim(), password = byId('loginPassword').value;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setLoginError('أدخل بريداً إلكترونياً صحيحاً');
   if (password.length < 6) return setLoginError('كلمة المرور قصيرة جداً');
-  const btn = byId('loginBtn'); btn.disabled = true; btn.textContent = 'جارٍ الدخول…'; setLoginError('');
+  const btn = byId('loginBtn'); btn.disabled = true; btn.textContent = tr('جارٍ الدخول…'); setLoginError('');
   const {data, error} = await sb.auth.signInWithPassword({email, password});
   if (error) {
     if (++failCount >= 5) { lockUntil = Date.now() + 60000; failCount = 0; }
@@ -293,7 +346,7 @@ function applyRole() {
   const m = me();
   document.body.classList.toggle('role-member', !(m && m.isAdmin));
   document.body.classList.toggle('role-admin', !!(m && m.isAdmin));
-  if (m) { byId('meAvatar').outerHTML = `<span class="av av-${avIdx(m.id)}" id="meAvatar">${esc(initial(m.name))}</span>`; byId('meName').textContent = m.name; byId('meRole').textContent = m.isAdmin ? 'مدير نظام' : (m.role || 'عضو'); }
+  if (m) { byId('meAvatar').outerHTML = `<span class="av av-${avIdx(m.id)}" id="meAvatar">${esc(initial(m.name))}</span>`; byId('meName').textContent = m.name; byId('meRole').textContent = m.isAdmin ? tr('مدير نظام') : (m.role || tr('عضو')); }
 }
 
 /* ==========================================================================
@@ -307,6 +360,9 @@ async function loadAll() {
   ]);
   const err = p.error || t.error || n.error; if (err) throw err;
   S.team = p.data.map(fromProfile); S.tasks = t.data.map(fromTask); S.notes = n.data.map(fromNote);
+  try { const q = await sb.from('tasks').select('assignee_ids').limit(1); S.v3t = !q.error; } catch (e) { S.v3t = false; }
+  try { const q = await sb.from('notes').select('pinned,sticker,reactions').limit(1); S.v3n = !q.error; } catch (e) { S.v3n = false; }
+  if ((!S.v3t || !S.v3n) && !S.warnedV3) { S.warnedV3 = true; toast('يلزم تشغيل ملف update2.sql في Supabase لتفعيل المسؤولين المتعددين والملصقات', 'err'); }
   try {
     const a = await sb.from('attachments').select('*').order('created_at', {ascending:false});
     if (a.error) throw a.error;
@@ -335,30 +391,38 @@ async function run(q) {
 /* ==========================================================================
    العرض (Rendering)
    ========================================================================== */
-const statusOptions = cur => Object.entries(STATUS).map(([k,v]) => `<option value="${k}" ${k===cur?'selected':''}>${v}</option>`).join('');
+const uName = k => tr(UNITS[k].name);
+const sLabel = k => tr(STATUS[k]);
+const pLabel = k => tr(PRI[k]);
+const statusOptions = cur => Object.keys(STATUS).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(sLabel(k))}</option>`).join('');
+const assigneesOf = t => t.assigneeIds.map(mem).filter(Boolean);
+function avStack(list, max = 3) {
+  if (!list.length) return `<span class="av" title="${esc(tr('غير محدد'))}">؟</span>`;
+  const sh = list.slice(0, max), more = list.length - sh.length;
+  return `<span class="av-stack">${sh.map(m => avatar(m.name, m.id)).join('')}${more > 0 ? `<span class="av av-more" title="${esc(list.slice(max).map(m => m.name).join('، '))}">+${more}</span>` : ''}</span>`;
+}
 function filtered() {
   const f = S.filters, q = f.search.trim().toLowerCase();
   return S.tasks.filter(t =>
     (!q || (t.title + ' ' + t.project + ' ' + t.descText).toLowerCase().includes(q)) &&
-    (f.unit === 'ALL' || t.unit === f.unit) && (f.assignee === 'ALL' || t.assigneeId === f.assignee) && (f.priority === 'ALL' || t.priority === f.priority));
+    (f.unit === 'ALL' || t.unit === f.unit) && (f.assignee === 'ALL' || t.assigneeIds.includes(f.assignee)) && (f.priority === 'ALL' || t.priority === f.priority));
 }
 function dueChip(t) {
   if (!t.dueDate) return '';
   const c = t.status === 'completed' ? 'done' : t.dueDate < TODAY ? 'late' : t.dueDate === TODAY ? 'today' : '';
   return `<span class="due ${c}"><i data-lucide="calendar"></i>${esc(fmtDate(t.dueDate))}</span>`;
 }
-function renderSkeleton() {
-  ['backlog','in_progress','review','completed'].forEach(s => { byId('col-' + s).innerHTML = '<div class="skel"></div><div class="skel"></div>'; });
-}
+function renderSkeleton() { Object.keys(STATUS).forEach(s => { byId('col-' + s).innerHTML = '<div class="skel"></div><div class="skel"></div>'; }); }
 function populateAssignees() {
-  const opts = S.team.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
   const f = byId('filterAssignee'), cur = f.value;
-  f.innerHTML = '<option value="ALL">كل الأعضاء</option>' + opts; f.value = S.team.some(m => m.id === cur) ? cur : 'ALL';
-  const d = byId('dwAssignee'), cd = d.value;
-  d.innerHTML = '<option value="">غير محدد</option>' + opts; d.value = S.team.some(m => m.id === cd) ? cd : '';
+  f.innerHTML = `<option value="ALL">${esc(tr('كل الأعضاء'))}</option>` + S.team.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+  f.value = S.team.some(m => m.id === cur) ? cur : 'ALL';
+  renderAssigneePicker();
 }
 function renderAll() {
-  renderKpis(); renderNotifs(); renderSidebar(); renderFilterBar(); renderBoard(); renderTable(); renderCalendar(); renderNotes(); renderTeam(); icons();
+  renderKpis(); renderNotifs(); renderSidebar(); renderFilterBar(); renderBoard(); renderTable(); renderCalendar(); renderNotes(); renderTeam();
+  if (S.portal && byId('portalModal').classList.contains('open')) renderPortal();
+  icons();
 }
 function renderKpis() {
   const set = (id, v) => { byId(id).textContent = v; };
@@ -369,82 +433,135 @@ function renderKpis() {
 function renderNotifs() {
   const list = S.tasks.filter(isUrgentOrLate);
   byId('notifBadge').textContent = list.length; byId('notifBadge').hidden = !list.length;
-  byId('notifList').innerHTML = list.length ? list.map(t => `<button class="notif-item" data-action="goTask" data-id="${esc(t.id)}"><i data-lucide="${isLate(t) ? 'alert-triangle' : 'clock'}"></i><span><b class="${isLate(t) ? 'c-err' : ''}">${isLate(t) ? 'متأخرة' : 'عاجلة'}:</b> ${esc(t.title)}</span></button>`).join('')
-    : '<div class="empty">لا توجد مهام عاجلة 🎉</div>';
+  byId('notifList').innerHTML = list.length ? list.map(t => `<button class="notif-item" data-action="goTask" data-id="${esc(t.id)}"><i data-lucide="${isLate(t) ? 'alert-triangle' : 'clock'}"></i><span><b class="${isLate(t) ? 'c-err' : ''}">${esc(tr(isLate(t) ? 'متأخرة' : 'عاجلة'))}:</b> ${esc(t.title)}</span></button>`).join('')
+    : `<div class="empty">${esc(tr('لا توجد مهام عاجلة'))} 🎉</div>`;
 }
 function renderSidebar() {
-  byId('sbUnits').innerHTML = Object.entries(UNITS).map(([k,u]) =>
-    `<button class="unit-item ${S.filters.unit === k ? 'active' : ''}" data-action="unit" data-unit="${k}"><i data-lucide="${u.icon}"></i><span>${esc(u.name)}</span><em>${S.tasks.filter(t => t.unit === k).length}</em></button>`).join('');
+  byId('sbUnits').innerHTML = Object.entries(UNITS).map(([k, u]) =>
+    `<button class="unit-item ${S.filters.unit === k ? 'active' : ''}" data-action="unit" data-unit="${k}"><i data-lucide="${u.icon}"></i><span>${esc(uName(k))}</span><em>${S.tasks.filter(t => t.unit === k).length}</em></button>`).join('');
 }
 function renderFilterBar() {
   const chip = byId('unitChip'), u = S.filters.unit;
-  chip.hidden = u === 'ALL'; if (u !== 'ALL') { chip.textContent = UNITS[u].name; chip.dataset.unit = u; }
+  chip.hidden = u === 'ALL'; if (u !== 'ALL') { chip.textContent = uName(u); chip.dataset.unit = u; }
 }
 function cardHtml(t) {
-  const a = mem(t.assigneeId), n = S.attachments.filter(x => x.taskId === t.id).length, sd = t.sop.filter(Boolean).length;
+  const n = S.attachments.filter(x => x.taskId === t.id).length, sd = t.sop.filter(Boolean).length;
   return `<article class="task-card fx pri-${t.priority}" draggable="true" tabindex="0" data-action="openTask" data-id="${esc(t.id)}" aria-label="${esc(t.title)}">
-    <div class="tc-top"><span class="pill ${UNITS[t.unit].cls}">${esc(UNITS[t.unit].name)}</span><span class="pbadge pb-${t.priority}">${PRI[t.priority]}</span></div>
+    <div class="tc-top"><span class="pill ${UNITS[t.unit].cls}">${esc(uName(t.unit))}</span><span class="pbadge pb-${t.priority}">${esc(pLabel(t.priority))}</span></div>
     <div class="tc-title">${esc(t.title)}</div>
     ${t.project ? `<div class="tc-project"><i data-lucide="folder"></i>${esc(t.project)}</div>` : ''}
     ${t.descText ? `<div class="tc-desc">${esc(t.descText)}</div>` : ''}
     ${t.status === 'review' ? `<div class="sop-bar" title="${sd}/4"><i style="width:${sd * 25}%"></i></div>` : ''}
-    <div class="tc-meta">${a ? avatar(a.name, a.id) : '<span class="av">؟</span>'}${dueChip(t)}<span class="grow"></span>${n ? `<span class="mi"><i data-lucide="paperclip"></i>${n}</span>` : ''}</div>
-    <select class="input sm touch-move" data-stop data-change="moveStatus" data-id="${esc(t.id)}" aria-label="نقل المهمة">${statusOptions(t.status)}</select>
+    <div class="tc-meta">${avStack(assigneesOf(t))}${dueChip(t)}<span class="grow"></span>${n ? `<span class="mi"><i data-lucide="paperclip"></i>${n}</span>` : ''}</div>
+    <select class="input sm touch-move" data-stop data-change="moveStatus" data-id="${esc(t.id)}" aria-label="${esc(tr('نقل المهمة'))}">${statusOptions(t.status)}</select>
   </article>`;
+}
+function moreTile(s, n) {
+  return `<button class="more-tile" data-action="openPortal" data-status="${s}" aria-label="${esc(tr('عرض كل مهام {name} ({n})', {name: sLabel(s), n: n + COL_LIMIT}))}">
+    <span class="mt-num">+${n}</span><span class="mt-txt"><b>${esc(tr('مهام أخرى'))}</b><small>${esc(tr('اضغط لفتح البوابة'))}</small></span><i data-lucide="chevron-left" class="mt-arrow"></i></button>`;
 }
 function renderBoard() {
   const list = filtered();
-  ['backlog','in_progress','review','completed'].forEach(s => {
-    const items = list.filter(t => t.status === s);
+  Object.keys(STATUS).forEach(s => {
+    const items = list.filter(t => t.status === s), vis = items.slice(0, COL_LIMIT), rest = items.length - vis.length;
     byId('count-' + s).textContent = items.length;
-    byId('col-' + s).innerHTML = items.length ? items.map(cardHtml).join('') : '<div class="empty">لا توجد مهام هنا</div>';
+    byId('col-' + s).innerHTML = items.length ? vis.map(cardHtml).join('') + (rest > 0 ? moreTile(s, rest) : '') : `<div class="empty">${esc(tr('لا توجد مهام هنا'))}</div>`;
   });
+}
+function openPortal(s) { S.portal = s; renderPortal(); openModal('portalModal'); }
+function renderPortal() {
+  const s = S.portal; if (!s) return; const items = filtered().filter(t => t.status === s);
+  byId('portalTitle').textContent = `${sLabel(s)} — ${items.length}`;
+  byId('portalBody').innerHTML = items.length ? `<div class="portal-grid">${items.map(cardHtml).join('')}</div>` : `<div class="empty">${esc(tr('لا توجد مهام هنا'))}</div>`;
+  icons();
 }
 function renderTable() {
   const list = filtered(), tb = byId('tableBody');
   tb.innerHTML = list.length ? list.map(t => {
-    const a = mem(t.assigneeId);
+    const as = assigneesOf(t), names = as.slice(0, 2).map(a => esc(a.name)).join('، ') + (as.length > 2 ? ' +' + (as.length - 2) : '');
     return `<tr data-action="openTask" data-id="${esc(t.id)}" tabindex="0">
-      <td data-label="المهمة"><div class="t-title">${esc(t.title)}</div>${t.project ? `<div class="t-sub">${esc(t.project)}</div>` : ''}</td>
-      <td data-label="الوحدة"><span class="pill ${UNITS[t.unit].cls}">${esc(UNITS[t.unit].name)}</span></td>
-      <td data-label="المسؤول">${a ? `<span class="who">${avatar(a.name, a.id)}${esc(a.name)}</span>` : '<span class="muted">غير محدد</span>'}</td>
-      <td data-label="الأولوية"><span class="pbadge pb-${t.priority}">${PRI[t.priority]}</span></td>
-      <td data-label="التسليم">${dueChip(t) || '—'}</td>
-      <td data-label="الحالة"><select class="input sm" data-stop data-change="moveStatus" data-id="${esc(t.id)}" aria-label="الحالة">${statusOptions(t.status)}</select></td></tr>`;
-  }).join('') : '<tr><td colspan="6"><div class="empty">لا توجد مهام مطابقة</div></td></tr>';
+      <td data-label="${esc(tr('المهمة'))}"><div class="t-title">${esc(t.title)}</div>${t.project ? `<div class="t-sub">${esc(t.project)}</div>` : ''}</td>
+      <td data-label="${esc(tr('الوحدة'))}"><span class="pill ${UNITS[t.unit].cls}">${esc(uName(t.unit))}</span></td>
+      <td data-label="${esc(tr('المسؤولون'))}"><span class="who">${avStack(as)}${as.length ? `<span>${names}</span>` : `<span class="muted">${esc(tr('غير محدد'))}</span>`}</span></td>
+      <td data-label="${esc(tr('الأولوية'))}"><span class="pbadge pb-${t.priority}">${esc(pLabel(t.priority))}</span></td>
+      <td data-label="${esc(tr('التسليم'))}">${dueChip(t) || '—'}</td>
+      <td data-label="${esc(tr('الحالة'))}"><select class="input sm" data-stop data-change="moveStatus" data-id="${esc(t.id)}" aria-label="${esc(tr('الحالة'))}">${statusOptions(t.status)}</select></td></tr>`;
+  }).join('') : `<tr><td colspan="6"><div class="empty">${esc(tr('لا توجد مهام مطابقة'))}</div></td></tr>`;
 }
 function renderCalendar() {
   const y = S.cal.getFullYear(), m = S.cal.getMonth(), dim = new Date(y, m + 1, 0).getDate();
   if (S.calDay > dim) S.calDay = dim;
-  byId('calTitle').textContent = `${MONTHS[m]} ${y}`;
+  byId('calTitle').textContent = S.cal.toLocaleDateString(loc(), {month: 'long', year: 'numeric'});
+  const wd = window.innerWidth < 720 ? 'short' : 'long';
+  byId('calDow').innerHTML = [0,1,2,3,4,5,6].map(i => `<span>${esc(new Date(2023, 0, 1 + i).toLocaleDateString(loc(), {weekday: wd}))}</span>`).join('');
   let h = ''; for (let i = 0; i < new Date(y, m, 1).getDay(); i++) h += '<div class="cal-cell off" aria-hidden="true"></div>';
   for (let d = 1; d <= dim; d++) {
     const ds = `${y}-${pad(m + 1)}-${pad(d)}`, ts = S.tasks.filter(t => t.dueDate === ds);
-    h += `<button class="cal-cell ${ds === TODAY ? 'today' : ''} ${d === S.calDay ? 'sel' : ''}" data-action="selectDay" data-day="${d}" aria-label="${d} ${MONTHS[m]}">
-      <span class="dn">${d}</span>${ts.slice(0,2).map(t => `<span class="cal-chip ${UNITS[t.unit].cls}">${esc(t.title)}</span>`).join('')}${ts.length > 2 ? `<span class="cal-more">+${ts.length - 2}</span>` : ''}
-      <span class="dots">${ts.slice(0,4).map(t => `<i class="${UNITS[t.unit].cls}"></i>`).join('')}</span></button>`;
+    h += `<button class="cal-cell ${ds === TODAY ? 'today' : ''} ${d === S.calDay ? 'sel' : ''}" data-action="selectDay" data-day="${d}" aria-label="${d}">
+      <span class="dn">${d}</span>${ts.slice(0, 2).map(t => `<span class="cal-chip ${UNITS[t.unit].cls}">${esc(t.title)}</span>`).join('')}${ts.length > 2 ? `<span class="cal-more">+${ts.length - 2}</span>` : ''}
+      <span class="dots">${ts.slice(0, 4).map(t => `<i class="${UNITS[t.unit].cls}"></i>`).join('')}</span></button>`;
   }
   byId('calGrid').innerHTML = h;
   const ds = `${y}-${pad(m + 1)}-${pad(S.calDay)}`, ts = S.tasks.filter(t => t.dueDate === ds);
-  byId('dayTitle').textContent = `مهام ${S.calDay} ${MONTHS[m]}`;
-  byId('dayList').innerHTML = ts.length ? ts.map(t => `<button class="day-item" data-action="openTask" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span>${STATUS[t.status]}${t.project ? ' • ' + esc(t.project) : ''}</span></button>`).join('') : '<div class="empty">لا توجد تسليمات في هذا اليوم</div>';
+  byId('dayTitle').textContent = tr('مهام {d}', {d: new Date(y, m, S.calDay).toLocaleDateString(loc(), {day: 'numeric', month: 'long'})});
+  byId('dayList').innerHTML = ts.length ? ts.map(t => `<button class="day-item" data-action="openTask" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(sLabel(t.status))}${t.project ? ' • ' + esc(t.project) : ''}</span></button>`).join('') : `<div class="empty">${esc(tr('لا توجد تسليمات في هذا اليوم'))}</div>`;
 }
+
+/* ---------- لوح الأفكار والملاحظات (ملصقات تفاعلية) ---------- */
+const ROT = [-1.6, 1.2, -.6, 1.8, -1.2, .8];
 function renderNotes() {
-  byId('notesGrid').innerHTML = S.notes.length ? S.notes.map(n => `<article class="note-card fx ${n.color}" tabindex="0" data-action="editNote" data-id="${esc(n.id)}">
-    <div class="note-head"><h3>${esc(n.title)}</h3><div class="note-actions">
-      <button class="icon-btn" data-action="convertNote" data-id="${esc(n.id)}" title="تحويل لمهمة" aria-label="تحويل لمهمة"><i data-lucide="arrow-up-right"></i></button>
-      <button class="icon-btn admin-only" data-action="deleteNote" data-id="${esc(n.id)}" title="حذف" aria-label="حذف الملاحظة"><i data-lucide="trash-2"></i></button></div></div>
-    <div class="rich note-body">${toHtml(n.content)}</div>
-    <div><span class="pill ${UNITS[n.unit].cls}">${esc(UNITS[n.unit].name)}</span></div></article>`).join('') : '<div class="empty">لا توجد ملاحظات بعد. ابدأ بتدوين فكرة جديدة.</div>';
+  const f = S.noteFilter;
+  const chips = [['all', 'الكل'], ['pinned', 'المثبّتة']].map(([k, l]) => `<button class="nf-chip ${f === k ? 'on' : ''}" data-action="noteFilter" data-f="${k}">${k === 'pinned' ? '📌 ' : ''}${esc(tr(l))}</button>`).join('') +
+    Object.keys(UNITS).map(k => `<button class="nf-chip ${f === k ? 'on' : ''}" data-action="noteFilter" data-f="${k}">${esc(uName(k))}</button>`).join('');
+  byId('noteFilters').innerHTML = chips;
+  let list = S.notes.filter(n => f === 'all' || (f === 'pinned' ? n.pinned : n.unit === f));
+  list = [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  byId('notesGrid').innerHTML = list.length ? list.map((n, i) => {
+    const id = esc(n.id);
+    return `<article class="note-card fx ${n.color} ${n.pinned ? 'pinned' : ''}" tabindex="0" data-action="editNote" data-id="${id}" style="--rot:${ROT[i % 6]}deg">
+      <button class="pin-btn ${n.pinned ? 'on' : ''}" data-action="togglePin" data-id="${id}" aria-pressed="${n.pinned}" aria-label="${esc(tr('تثبيت الملاحظة'))}" title="${esc(tr('تثبيت الملاحظة'))}"><i data-lucide="pin"></i></button>
+      ${n.sticker ? `<span class="sticker" aria-hidden="true">${esc(n.sticker)}</span>` : ''}
+      <h3>${esc(n.title)}</h3>
+      <div class="rich note-body">${toHtml(n.content)}</div>
+      <div class="note-foot"><span class="pill ${UNITS[n.unit].cls}">${esc(uName(n.unit))}</span>
+        <div class="note-actions" data-stop><button class="icon-btn" data-action="convertNote" data-id="${id}" title="${esc(tr('تحويل لمهمة'))}" aria-label="${esc(tr('تحويل لمهمة'))}"><i data-lucide="arrow-up-right"></i></button>
+        <button class="icon-btn admin-only" data-action="deleteNote" data-id="${id}" title="${esc(tr('حذف'))}" aria-label="${esc(tr('حذف الملاحظة'))}"><i data-lucide="trash-2"></i></button></div></div>
+      <div class="reacts" data-stop>${REACTS.map(e => { const a = n.reactions[e] || [], mine = a.includes(S.me); return `<button class="react ${mine ? 'mine' : ''}" data-action="react" data-id="${id}" data-e="${e}" aria-pressed="${mine}">${e}${a.length ? `<b>${a.length}</b>` : ''}</button>`; }).join('')}</div>
+    </article>`;
+  }).join('') : `<div class="empty">${esc(tr('لا توجد ملاحظات هنا بعد. ابدأ بتدوين فكرة جديدة.'))}</div>`;
+}
+async function react(id, e) {
+  const n = S.notes.find(x => x.id === id); if (!n || !REACTS.includes(e)) return;
+  if (!S.v3n) { toast('يلزم تشغيل ملف update2.sql في Supabase لتفعيل المسؤولين المتعددين والملصقات', 'err'); return; }
+  const set = new Set(n.reactions[e] || []); if (set.has(S.me)) set.delete(S.me); else set.add(S.me);
+  const next = {...n.reactions, [e]: [...set]}; if (!next[e].length) delete next[e];
+  n.reactions = next; renderNotes(); icons();
+  if (!(await run(sb.from('notes').update({reactions: next}).eq('id', id)))) await refresh();
+}
+async function togglePin(id) {
+  const n = S.notes.find(x => x.id === id); if (!n) return;
+  if (!S.v3n) { toast('يلزم تشغيل ملف update2.sql في Supabase لتفعيل المسؤولين المتعددين والملصقات', 'err'); return; }
+  n.pinned = !n.pinned; renderNotes(); icons();
+  if (!(await run(sb.from('notes').update({pinned: n.pinned}).eq('id', id)))) await refresh();
+}
+async function quickNote() {
+  const inp = byId('quickNote'), title = inp.value.trim(); if (!title) return;
+  const row = {title: title.slice(0, 200), content: '', color: NOTE_PICK[Math.floor(Math.random() * NOTE_PICK.length)], unit: 'strategy'};
+  if (await run(sb.from('notes').insert(row))) { inp.value = ''; toast('تمت إضافة الفكرة', 'ok'); await refresh(); }
+}
+function renderNoteStyle() {
+  byId('nColors').innerHTML = NOTE_PICK.map(c => `<button type="button" class="sw-note ${c} ${N.color === c ? 'on' : ''}" data-action="pickColor" data-c="${c}" aria-pressed="${N.color === c}" aria-label="${esc(tr('لون الملاحظة'))}"></button>`).join('');
+  byId('nStickers').innerHTML = `<button type="button" class="stk ${!N.sticker ? 'on' : ''}" data-action="pickSticker" data-s="" aria-label="${esc(tr('بدون ملصق'))}">∅</button>` +
+    STICKERS.map(s => `<button type="button" class="stk ${N.sticker === s ? 'on' : ''}" data-action="pickSticker" data-s="${s}" aria-pressed="${N.sticker === s}">${s}</button>`).join('');
 }
 function renderTeam() {
-  byId('unitList').innerHTML = Object.entries(UNITS).map(([k,u]) => `<div class="unit-row"><div class="kpi-ic ${u.cls}" style="background:var(--cbg);color:var(--c)"><i data-lucide="${u.icon}"></i></div><span>${esc(u.name)}</span><b>${S.tasks.filter(t => t.unit === k).length} مهام</b></div>`).join('');
+  byId('unitList').innerHTML = Object.entries(UNITS).map(([k, u]) => `<div class="unit-row"><div class="kpi-ic ${u.cls}"><i data-lucide="${u.icon}"></i></div><span>${esc(uName(k))}</span><b>${esc(tr('{n} مهام', {n: S.tasks.filter(t => t.unit === k).length}))}</b></div>`).join('');
   byId('teamGrid').innerHTML = S.team.map(m => {
-    const act = S.tasks.filter(t => t.assigneeId === m.id && t.status !== 'completed').length, pct = Math.min(Math.round(act / 10 * 100), 100);
+    const act = S.tasks.filter(t => t.assigneeIds.includes(m.id) && t.status !== 'completed').length, pct = Math.min(Math.round(act / 10 * 100), 100);
     const col = pct > 85 ? 'var(--err)' : pct > 60 ? 'var(--warn)' : 'var(--pos)', id = esc(m.id);
-    return `<div class="member-card fx"><div class="mc-top">${avatar(m.name, m.id)}<div><div class="mc-name">${esc(m.name)}${m.isAdmin ? '<span class="tag-admin">مدير</span>' : ''}</div><div class="t-sub">${esc(m.role || UNITS[m.unit].name)}</div></div>
-      <div class="mc-actions admin-only"><button class="icon-btn" data-action="editMember" data-id="${id}" aria-label="تعديل العضو"><i data-lucide="edit-3"></i></button><button class="icon-btn" data-action="deleteMember" data-id="${id}" aria-label="حذف العضو"><i data-lucide="trash-2"></i></button></div></div>
-      <div><div class="bar-meta"><span>ضغط العمل (${act} مهام)</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div></div>`;
+    return `<div class="member-card fx"><div class="mc-top">${avatar(m.name, m.id)}<div><div class="mc-name">${esc(m.name)}${m.isAdmin ? `<span class="tag-admin">${esc(tr('مدير'))}</span>` : ''}</div><div class="t-sub">${esc(m.role || uName(m.unit))}</div></div>
+      <div class="mc-actions admin-only"><button class="icon-btn" data-action="editMember" data-id="${id}" aria-label="${esc(tr('تعديل العضو'))}"><i data-lucide="edit-3"></i></button><button class="icon-btn" data-action="deleteMember" data-id="${id}" aria-label="${esc(tr('حذف العضو'))}"><i data-lucide="trash-2"></i></button></div></div>
+      <div><div class="bar-meta"><span>${esc(tr('ضغط العمل ({n} مهام)', {n: act}))}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div></div>`;
   }).join('');
 }
 
@@ -455,34 +572,46 @@ function setView(v) {
   S.view = v;
   $$('.view').forEach(x => { const on = x.id === 'view-' + v; x.classList.toggle('active', on); if (on) { x.classList.remove('enter'); void x.offsetWidth; x.classList.add('enter'); } });
   $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === v));
-  byId('viewTitle').textContent = VIEW_TITLES[v];
+  byId('viewTitle').textContent = tr(VIEW_TITLES[v]);
   const tasksView = v === 'board' || v === 'table';
   byId('kpis').hidden = !tasksView; byId('tasksFilterBar').hidden = !tasksView;
-  setSidebar(false); window.scrollTo({top:0, behavior:'smooth'}); icons();
+  setSidebar(false); window.scrollTo({top: 0, behavior: 'smooth'}); icons();
 }
 function setSidebar(on) { document.body.classList.toggle('sb-open', !!on); }
 const syncScroll = () => document.body.classList.toggle('no-scroll', drawerOpen() || !!$('.modal-overlay.open'));
 function openModal(id) { byId(id).classList.add('open'); syncScroll(); icons(); }
-function closeModal(id) { byId(id).classList.remove('open'); syncScroll(); }
-function closeAllLayers() { $$('.modal-overlay.open').forEach(m => m.classList.remove('open')); setSidebar(false); byId('notifWrap').classList.remove('open'); syncScroll(); }
+function closeModal(id) { byId(id).classList.remove('open'); if (id === 'portalModal') S.portal = null; syncScroll(); }
+function closeAllLayers() { $$('.modal-overlay.open').forEach(m => m.classList.remove('open')); S.portal = null; setSidebar(false); byId('notifWrap').classList.remove('open'); syncScroll(); }
 function confirmBox(title, msg, cb, ok) {
-  byId('cfTitle').textContent = title; byId('cfMsg').textContent = msg; byId('cfOk').textContent = ok || 'تأكيد'; confirmCb = cb; openModal('confirmModal');
+  byId('cfTitle').textContent = tr(title); byId('cfMsg').textContent = tr(msg); byId('cfOk').textContent = tr(ok || 'تأكيد'); confirmCb = cb; openModal('confirmModal');
 }
 function applyFilters() {
   S.filters.search = byId('taskSearchInput').value; S.filters.assignee = byId('filterAssignee').value; S.filters.priority = byId('filterPriority').value;
   if (S.filters.search && !['board','table'].includes(S.view)) setView('board');
-  renderBoard(); renderTable(); renderSidebar(); renderFilterBar(); icons();
+  renderBoard(); renderTable(); renderSidebar(); renderFilterBar(); if (S.portal) renderPortal(); icons();
+}
+function setLang(l) {
+  LANG = l === 'en' ? 'en' : 'ar'; store.set('askon_lang', LANG); applyLangStatic();
+  byId('viewTitle').textContent = tr(VIEW_TITLES[S.view]);
+  if (S.me) { applyRole(); populateAssignees(); renderAll(); refreshDrawerExtras(); if (byId('noteModal').classList.contains('open')) renderNoteStyle(); }
+  icons();
 }
 
 /* ==========================================================================
-   درج المهمة
+   درج المهمة (عرض كامل + تعديل)
    ========================================================================== */
 const drawerOpen = () => byId('drawer').classList.contains('open');
-const fullDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('ar', {weekday:'long', day:'numeric', month:'long', year:'numeric'}) : '';
+const fullDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(loc(), {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}) : '';
+function renderAssigneePicker() {
+  const box = byId('dwAssignees'); if (!box) return;
+  box.innerHTML = S.team.length ? S.team.map(m => { const on = D.assignees.includes(m.id);
+    return `<button type="button" class="asg-chip ${on ? 'on' : ''}" data-action="toggleAsg" data-id="${esc(m.id)}" aria-pressed="${on}">${avatar(m.name, m.id)}<span>${esc(m.name)}</span><i data-lucide="check"></i></button>`; }).join('') : `<span class="muted small">${esc(tr('لا يوجد أعضاء'))}</span>`;
+  icons();
+}
 function fillEditFields(t) {
   byId('dwTitle').value = t.title; byId('dwStatus').value = t.status; byId('dwPriority').value = t.priority;
-  byId('dwAssignee').value = t.assigneeId; byId('dwUnit').value = t.unit; byId('dwDue').value = t.dueDate; byId('dwProject').value = t.project;
-  D.editor.setHTML(t.description);
+  D.assignees = t.assigneeIds.filter(id => mem(id)); byId('dwUnit').value = t.unit; byId('dwDue').value = t.dueDate; byId('dwProject').value = t.project;
+  D.editor.setHTML(t.description); renderAssigneePicker();
 }
 function openDrawer(id, preset = {}) {
   const t = id ? S.tasks.find(x => x.id === id) : null; if (id && !t) return;
@@ -491,8 +620,8 @@ function openDrawer(id, preset = {}) {
   if (t) fillEditFields(t);
   else {
     byId('dwTitle').value = ''; byId('dwStatus').value = STATUS[preset.status] ? preset.status : 'in_progress'; byId('dwPriority').value = 'medium';
-    byId('dwAssignee').value = S.me || ''; byId('dwUnit').value = S.filters.unit !== 'ALL' ? S.filters.unit : 'strategy';
-    byId('dwDue').value = TODAY; byId('dwProject').value = ''; D.editor.setHTML('');
+    D.assignees = S.me ? [S.me] : []; byId('dwUnit').value = S.filters.unit !== 'ALL' ? S.filters.unit : 'strategy';
+    byId('dwDue').value = TODAY; byId('dwProject').value = ''; D.editor.setHTML(''); renderAssigneePicker();
   }
   byId('dwTemplate').value = ''; byId('dwTemplateWrap').hidden = !!t; byId('dwDelete').hidden = !t;
   byId('drawer').classList.add('open'); byId('drawer').setAttribute('aria-hidden', 'false'); byId('drawerScrim').classList.add('show'); syncScroll();
@@ -502,15 +631,12 @@ function setDrawerMode(m) {
   D.mode = m; const edit = m === 'edit';
   byId('dwViewPane').hidden = edit; byId('dwEditPane').hidden = !edit; byId('dwFootView').hidden = edit; byId('dwFootEdit').hidden = !edit;
   byId('dwEditTop').hidden = edit || !D.id; byId('dwDelete').hidden = !D.id;
-  byId('dwCrumb').textContent = !D.id ? 'مهمة جديدة' : edit ? 'تعديل المهمة' : 'تفاصيل المهمة';
+  byId('dwCrumb').textContent = tr(!D.id ? 'مهمة جديدة' : edit ? 'تعديل المهمة' : 'تفاصيل المهمة');
   renderDrawerExtras();
   const body = $('.dw-body'); if (body) body.scrollTop = 0;
   if (edit) setTimeout(() => byId('dwTitle').focus({preventScroll: true}), 200);
 }
-function startEdit() {
-  const t = S.tasks.find(x => x.id === D.id); if (!t) return;
-  fillEditFields(t); D.dirty = false; D.pending = []; setDrawerMode('edit');
-}
+function startEdit() { const t = S.tasks.find(x => x.id === D.id); if (!t) return; fillEditFields(t); D.dirty = false; D.pending = []; setDrawerMode('edit'); }
 function cancelEdit() {
   if (!D.id) { closeDrawer(); return; }
   const back = () => { D.dirty = false; D.pending = []; setDrawerMode('view'); };
@@ -522,51 +648,51 @@ function closeDrawer(force) {
   byId('drawer').classList.remove('open'); byId('drawer').setAttribute('aria-hidden', 'true'); byId('drawerScrim').classList.remove('show');
   D.id = null; D.pending = []; D.dirty = false; syncScroll();
 }
-function refreshDrawerExtras() { if (drawerOpen()) renderDrawerExtras(); }
+function refreshDrawerExtras() { if (drawerOpen()) { renderDrawerExtras(); if (D.mode === 'edit') renderAssigneePicker(); } }
 function attItem(a) {
   const isImg = /^image\//.test(a.mime), who = mem(a.by), canDel = isAdmin() || a.by === S.me;
   return `<div class="att"><div class="att-th">${isImg ? `<img data-path="${esc(a.path)}" alt="">` : '<i data-lucide="file-text"></i>'}</div>
     <div class="att-info"><b title="${esc(a.name)}">${esc(a.name)}</b><span>${fmtSize(a.size)}${who ? ' • ' + esc(who.name) : ''}</span></div>
-    <button class="icon-btn" data-action="downloadAtt" data-id="${esc(a.id)}" aria-label="تنزيل" title="تنزيل"><i data-lucide="download"></i></button>
-    ${canDel ? `<button class="icon-btn" data-action="deleteAtt" data-id="${esc(a.id)}" aria-label="حذف الملف" title="حذف"><i data-lucide="trash-2"></i></button>` : ''}</div>`;
+    <button class="icon-btn" data-action="downloadAtt" data-id="${esc(a.id)}" aria-label="${esc(tr('تنزيل'))}" title="${esc(tr('تنزيل'))}"><i data-lucide="download"></i></button>
+    ${canDel ? `<button class="icon-btn" data-action="deleteAtt" data-id="${esc(a.id)}" aria-label="${esc(tr('حذف الملف'))}" title="${esc(tr('حذف'))}"><i data-lucide="trash-2"></i></button>` : ''}</div>`;
 }
 function renderDrawerView(t) {
-  const a = mem(t.assigneeId), bu = UNITS[t.unit], late = isLate(t);
-  const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString('ar', {day:'numeric', month:'long', year:'numeric'}) : '';
+  const as = assigneesOf(t), late = isLate(t), bu = UNITS[t.unit];
+  const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString(loc(), {day: 'numeric', month: 'long', year: 'numeric'}) : '';
   byId('dwViewPane').innerHTML = `
-    <div class="vw-tags"><span class="st-pill st-${t.status}">${STATUS[t.status]}</span><span class="pbadge pb-${t.priority}">${PRI[t.priority]}</span><span class="pill ${bu.cls}">${esc(bu.name)}</span></div>
+    <div class="vw-tags"><span class="st-pill st-${t.status}">${esc(sLabel(t.status))}</span><span class="pbadge pb-${t.priority}">${esc(pLabel(t.priority))}</span><span class="pill ${bu.cls}">${esc(uName(t.unit))}</span></div>
     <h2 class="vw-title">${esc(t.title)}</h2>
     <div class="vw-meta">
-      <div class="vw-row"><span><i data-lucide="user"></i>المسؤول</span><b>${a ? `<span class="who">${avatar(a.name, a.id)}${esc(a.name)}</span>` : 'غير محدد'}</b></div>
-      <div class="vw-row"><span><i data-lucide="calendar"></i>تاريخ التسليم</span><b class="${late ? 'c-err' : ''}">${t.dueDate ? esc(fullDate(t.dueDate)) + (late ? ' — متأخرة' : '') : '—'}</b></div>
-      <div class="vw-row"><span><i data-lucide="folder"></i>المشروع / العميل</span><b>${t.project ? esc(t.project) : '—'}</b></div>
-      <div class="vw-row"><span><i data-lucide="clock"></i>تاريخ الإنشاء</span><b>${esc(created) || '—'}</b></div>
+      <div class="vw-row span2"><span><i data-lucide="users"></i>${esc(tr('المسؤولون'))}</span><b>${as.length ? `<span class="who-list">${as.map(a => `<span class="who">${avatar(a.name, a.id)}${esc(a.name)}</span>`).join('')}</span>` : esc(tr('غير محدد'))}</b></div>
+      <div class="vw-row"><span><i data-lucide="calendar"></i>${esc(tr('تاريخ التسليم'))}</span><b class="${late ? 'c-err' : ''}">${t.dueDate ? esc(fullDate(t.dueDate)) + (late ? ' — ' + esc(tr('متأخرة')) : '') : '—'}</b></div>
+      <div class="vw-row"><span><i data-lucide="folder"></i>${esc(tr('المشروع / العميل'))}</span><b>${t.project ? esc(t.project) : '—'}</b></div>
+      <div class="vw-row"><span><i data-lucide="clock"></i>${esc(tr('تاريخ الإنشاء'))}</span><b>${esc(created) || '—'}</b></div>
     </div>
-    <div class="dw-sec"><h4><i data-lucide="file-text"></i>الوصف والمخرجات</h4>${t.descText ? `<div class="rich vw-desc">${toHtml(t.description)}</div>` : '<div class="vw-empty">لا يوجد وصف لهذه المهمة. اضغط «تعديل المهمة» لإضافته.</div>'}</div>`;
+    <div class="dw-sec"><h4><i data-lucide="file-text"></i>${esc(tr('الوصف والمخرجات'))}</h4>${t.descText ? `<div class="rich vw-desc">${toHtml(t.description)}</div>` : `<div class="vw-empty">${esc(tr('لا يوجد وصف لهذه المهمة. اضغط «تعديل المهمة» لإضافته.'))}</div>`}</div>`;
 }
 function renderDrawerExtras() {
   const t = D.id ? S.tasks.find(x => x.id === D.id) : null;
   if (D.id && !t) { toast('تم حذف هذه المهمة من مستخدم آخر'); closeDrawer(true); return; }
   const edit = D.mode === 'edit', admin = isAdmin(), labels = ['مراجعة ذاتية (المنفذ)', 'مراجعة فنية (نظير)', 'مراجعة نهائية (مدير)', 'جاهز للاعتماد'];
   if (t && !edit) renderDrawerView(t);
-  byId('dwSop').innerHTML = t && t.status === 'review' ? `<h4><i data-lucide="shield"></i>قائمة مراجعة الجودة (SOP-007)</h4><div class="sop-list">${labels.map((l, i) => {
+  byId('dwSop').innerHTML = t && t.status === 'review' ? `<h4><i data-lucide="shield"></i>${esc(tr('قائمة مراجعة الجودة (SOP-007)'))}</h4><div class="sop-list">${labels.map((l, i) => {
     const locked = i >= 2 && !admin;
-    return `<button class="sop-item ${t.sop[i] ? 'on' : ''} ${locked ? 'locked' : ''}" data-action="toggleSop" data-index="${i}" ${locked ? 'disabled title="للمدير فقط"' : ''}><span class="sop-box"><i data-lucide="check"></i></span>${l}</button>`;
+    return `<button class="sop-item ${t.sop[i] ? 'on' : ''} ${locked ? 'locked' : ''}" data-action="toggleSop" data-index="${i}" ${locked ? `disabled title="${esc(tr('للمدير فقط'))}"` : ''}><span class="sop-box"><i data-lucide="check"></i></span>${esc(tr(l))}</button>`;
   }).join('')}</div>` : '';
   const list = D.id ? S.attachments.filter(a => a.taskId === D.id) : [];
-  let h = `<h4><i data-lucide="paperclip"></i>الملفات المرفقة (${list.length + D.pending.length})</h4>`;
-  if (!S.attOn) h += edit ? '<div class="notice">ميزة المرفقات غير مفعّلة بعد. شغّل ملف SQL الخاص بها من Supabase ثم حدّث الصفحة.</div>' : '<div class="vw-empty">لا توجد ملفات مرفقة</div>';
+  let h = `<h4><i data-lucide="paperclip"></i>${esc(tr('الملفات المرفقة'))} (${list.length + D.pending.length})</h4>`;
+  if (!S.attOn) h += edit ? `<div class="notice">${esc(tr('ميزة المرفقات غير مفعّلة بعد. شغّل ملف SQL الخاص بها من Supabase ثم حدّث الصفحة.'))}</div>` : `<div class="vw-empty">${esc(tr('لا توجد ملفات مرفقة'))}</div>`;
   else {
-    if (edit) h += '<button type="button" class="drop" data-action="pickFiles"><i data-lucide="upload"></i><b>اسحب الملفات هنا أو اضغط للاختيار</b><span>حتى 10 ميغا لكل ملف • صور، PDF، Office، ZIP، صوت وفيديو</span></button>';
-    const items = list.map(attItem).join('') + (edit ? D.pending.map((f, i) => `<div class="att"><div class="att-th"><i data-lucide="file-text"></i></div><div class="att-info"><b>${esc(f.name)}</b><span>${fmtSize(f.size)} • سيُرفع عند الحفظ</span></div><button class="icon-btn" data-action="removePending" data-i="${i}" aria-label="إزالة"><i data-lucide="x"></i></button></div>`).join('') : '');
-    h += items ? `<div class="att-list">${items}</div>` : (edit ? '' : '<div class="vw-empty">لا توجد ملفات مرفقة</div>');
+    if (edit) h += `<button type="button" class="drop" data-action="pickFiles"><i data-lucide="upload"></i><b>${esc(tr('اسحب الملفات هنا أو اضغط للاختيار'))}</b><span>${esc(tr('حتى 10 ميغا لكل ملف • صور، PDF، Office، ZIP، صوت وفيديو'))}</span></button>`;
+    const items = list.map(attItem).join('') + (edit ? D.pending.map((f, i) => `<div class="att"><div class="att-th"><i data-lucide="file-text"></i></div><div class="att-info"><b>${esc(f.name)}</b><span>${fmtSize(f.size)} • ${esc(tr('سيُرفع عند الحفظ'))}</span></div><button class="icon-btn" data-action="removePending" data-i="${i}" aria-label="${esc(tr('إزالة'))}"><i data-lucide="x"></i></button></div>`).join('') : '');
+    h += items ? `<div class="att-list">${items}</div>` : (edit ? '' : `<div class="vw-empty">${esc(tr('لا توجد ملفات مرفقة'))}</div>`);
   }
   byId('dwAtt').innerHTML = h; icons(); loadThumbs();
 }
 async function loadThumbs() {
   const imgs = $$('#dwAtt img[data-path]'); if (!imgs.length) return;
   const need = [...new Set(imgs.map(i => i.dataset.path).filter(p => !(urlCache.get(p) && urlCache.get(p).exp > Date.now())))];
-  if (need.length) { try { const {data} = await sb.storage.from(BUCKET).createSignedUrls(need, 300); (data || []).forEach(d => { if (d.signedUrl) urlCache.set(d.path, {url:d.signedUrl, exp:Date.now() + 280000}); }); } catch (e) {} }
+  if (need.length) { try { const {data} = await sb.storage.from(BUCKET).createSignedUrls(need, 300); (data || []).forEach(d => { if (d.signedUrl) urlCache.set(d.path, {url: d.signedUrl, exp: Date.now() + 280000}); }); } catch (e) {} }
   imgs.forEach(i => { const c = urlCache.get(i.dataset.path); if (c) i.src = c.url; });
 }
 async function saveTask() {
@@ -574,20 +700,22 @@ async function saveTask() {
   if (!title) { toast('الرجاء إدخال عنوان المهمة', 'err'); byId('dwTitle').focus(); return; }
   const html = D.editor.getHTML();
   if (html.length > MAX_RICH) { toast('الوصف طويل جداً، اختصره قليلاً', 'err'); return; }
+  const ids = D.assignees.filter(id => mem(id)).slice(0, 12);
   const row = {
     title: title.slice(0, 200), project: byId('dwProject').value.trim().slice(0, 120), unit: byId('dwUnit').value,
-    assignee_id: byId('dwAssignee').value || null, priority: byId('dwPriority').value, status: byId('dwStatus').value,
+    assignee_id: ids[0] || null, priority: byId('dwPriority').value, status: byId('dwStatus').value,
     due_date: byId('dwDue').value || null, description: D.editor.isEmpty() ? '' : html
   };
+  if (S.v3t) row.assignee_ids = ids;
   if (!UNITS[row.unit] || !PRI[row.priority] || !STATUS[row.status]) { toast('قيمة غير صالحة', 'err'); return; }
   const btn = byId('dwSave'); btn.disabled = true;
   let id = D.id, ok = false;
   if (id) ok = !!(await run(sb.from('tasks').update(row).eq('id', id)));
-  else { row.sop_checklist = [false,false,false,false]; const d = await run(sb.from('tasks').insert(row)); ok = !!d; id = d && d[0].id; }
+  else { row.sop_checklist = [false, false, false, false]; const d = await run(sb.from('tasks').insert(row)); ok = !!d; id = d && d[0].id; }
   if (ok && D.pending.length) { await uploadFiles(id, D.pending); D.pending = []; }
   btn.disabled = false;
   if (ok) {
-    const wasEdit = !!D.id, keep = D.id; toast(wasEdit ? 'تم حفظ التعديلات' : 'تمت إضافة المهمة', 'ok'); D.dirty = false;
+    const keep = D.id; toast(keep ? 'تم حفظ التعديلات' : 'تمت إضافة المهمة', 'ok'); D.dirty = false;
     await refresh();
     const t = keep && S.tasks.find(x => x.id === keep);
     if (t && drawerOpen()) { fillEditFields(t); setDrawerMode('view'); } else closeDrawer(true);
@@ -612,12 +740,12 @@ async function toggleSop(index) {
 }
 async function moveStatus(id, status) {
   const t = S.tasks.find(x => x.id === id); if (!t || !STATUS[status] || t.status === status) { renderBoard(); renderTable(); return; }
-  if (await run(sb.from('tasks').update({status}).eq('id', id))) toast('تم النقل إلى: ' + STATUS[status]);
+  if (await run(sb.from('tasks').update({status}).eq('id', id))) toast(tr('تم النقل إلى: {s}', {s: sLabel(status)}));
   await refresh();
 }
 function applyTemplate() {
   const tp = TEMPLATES[byId('dwTemplate').value]; if (!tp) return;
-  byId('dwTitle').value = tp.title; D.editor.setHTML(tp.desc); D.dirty = true;
+  byId('dwTitle').value = tr(tp.title); D.editor.setHTML(tr(tp.desc)); D.dirty = true;
 }
 
 /* ==========================================================================
@@ -644,17 +772,17 @@ async function sniff(file, ext) {
   return false;
 }
 async function validateFile(f) {
-  if (!f.size) return 'الملف فارغ';
-  if (f.size > MAX_FILE) return `الحجم ${fmtSize(f.size)} يتجاوز الحد المسموح (10 ميغا)`;
-  if (DANGEROUS.test(f.name)) return 'نوع الملف غير مسموح';
-  const ext = extOf(f.name); if (!FILE_TYPES[ext]) return 'صيغة الملف غير مدعومة';
-  if (!(await sniff(f, ext))) return 'محتوى الملف لا يطابق امتداده';
+  if (!f.size) return tr('الملف فارغ');
+  if (f.size > MAX_FILE) return tr('الحجم {s} يتجاوز الحد المسموح (10 ميغا)', {s: fmtSize(f.size)});
+  if (DANGEROUS.test(f.name)) return tr('نوع الملف غير مسموح');
+  const ext = extOf(f.name); if (!FILE_TYPES[ext]) return tr('صيغة الملف غير مدعومة');
+  if (!(await sniff(f, ext))) return tr('محتوى الملف لا يطابق امتداده');
   return '';
 }
 async function addFiles(fileList) {
   const files = [...fileList]; if (!files.length || !S.attOn) return;
   const have = (D.id ? S.attachments.filter(a => a.taskId === D.id).length : 0) + D.pending.length;
-  if (have + files.length > MAX_PER_TASK) { toast(`الحد الأقصى ${MAX_PER_TASK} ملفاً لكل مهمة`, 'err'); return; }
+  if (have + files.length > MAX_PER_TASK) { toast(tr('الحد الأقصى {n} ملفاً لكل مهمة', {n: MAX_PER_TASK}), 'err'); return; }
   const good = [];
   for (const f of files) { const err = await validateFile(f); if (err) toast(`${f.name}: ${err}`, 'err'); else good.push(f); }
   if (!good.length) return;
@@ -666,12 +794,12 @@ async function uploadFiles(taskId, files) {
   for (const f of files) {
     const ext = extOf(f.name), path = `${S.me}/${taskId}/${crypto.randomUUID()}.${ext}`;
     const up = await sb.storage.from(BUCKET).upload(path, f, {contentType: FILE_TYPES[ext], upsert: false, cacheControl: '3600'});
-    if (up.error) { toast(`تعذّر رفع ${f.name}: ${up.error.message}`, 'err'); continue; }
+    if (up.error) { toast(`${tr('تعذّر رفع الملف')}: ${f.name} — ${up.error.message}`, 'err'); continue; }
     const rows = await run(sb.from('attachments').insert({task_id: taskId, name: safeName(f.name), path, size: f.size, mime: FILE_TYPES[ext], uploaded_by: S.me}));
     if (!rows) { try { await sb.storage.from(BUCKET).remove([path]); } catch (e) {} continue; }
     ok++;
   }
-  if (ok) toast(`تم رفع ${ok} ملف`, 'ok');
+  if (ok) toast(tr('تم رفع {n} ملف', {n: ok}), 'ok');
 }
 async function downloadAtt(id) {
   const a = S.attachments.find(x => x.id === id); if (!a) return;
@@ -683,7 +811,7 @@ async function downloadAtt(id) {
 }
 function deleteAtt(id) {
   const a = S.attachments.find(x => x.id === id); if (!a) return;
-  confirmBox('حذف الملف', `سيتم حذف «${a.name}» نهائياً.`, async () => {
+  confirmBox('حذف الملف', tr('سيتم حذف «{n}» نهائياً.', {n: a.name}), async () => {
     if (await run(sb.from('attachments').delete().eq('id', id))) { try { await sb.storage.from(BUCKET).remove([a.path]); } catch (e) {} toast('تم حذف الملف'); await refresh(); }
   }, 'حذف');
 }
@@ -694,14 +822,16 @@ function deleteAtt(id) {
 function openNote(id) {
   const n = id ? S.notes.find(x => x.id === id) : null; if (id && !n) return;
   if (!NE) NE = buildEditor(byId('nEditor'), 'اكتب فكرتك… يمكنك التنسيق بالأدوات أعلاه');
-  byId('noteModalTitle').textContent = n ? 'تعديل الملاحظة' : 'ملاحظة جديدة';
-  byId('nId').value = n ? n.id : ''; byId('nTitle').value = n ? n.title : ''; byId('nColor').value = n ? n.color : 'note-purple'; byId('nUnit').value = n ? n.unit : 'strategy';
-  NE.setHTML(n ? n.content : ''); openModal('noteModal'); setTimeout(() => byId('nTitle').focus(), 250);
+  byId('noteModalTitle').textContent = tr(n ? 'تعديل الملاحظة' : 'ملاحظة جديدة');
+  byId('nId').value = n ? n.id : ''; byId('nTitle').value = n ? n.title : ''; byId('nUnit').value = n ? n.unit : 'strategy'; byId('nPinned').checked = !!(n && n.pinned);
+  N.color = n ? n.color : NOTE_PICK[Math.floor(Math.random() * NOTE_PICK.length)]; N.sticker = n ? n.sticker : '';
+  renderNoteStyle(); NE.setHTML(n ? n.content : ''); openModal('noteModal'); setTimeout(() => byId('nTitle').focus(), 250);
 }
 async function saveNote() {
   const title = byId('nTitle').value.trim(); if (!title) { toast('الرجاء إدخال عنوان الملاحظة', 'err'); return; }
   const html = NE.getHTML(); if (html.length > MAX_RICH) { toast('المحتوى طويل جداً', 'err'); return; }
-  const row = {title: title.slice(0, 200), content: NE.isEmpty() ? '' : html, color: NOTE_COLORS.includes(byId('nColor').value) ? byId('nColor').value : 'note-purple', unit: UNITS[byId('nUnit').value] ? byId('nUnit').value : 'strategy'};
+  const row = {title: title.slice(0, 200), content: NE.isEmpty() ? '' : html, color: NOTE_COLORS.includes(N.color) ? N.color : 'note-yellow', unit: UNITS[byId('nUnit').value] ? byId('nUnit').value : 'strategy'};
+  if (S.v3n) { row.pinned = byId('nPinned').checked; row.sticker = STICKERS.includes(N.sticker) ? N.sticker : null; }
   const id = byId('nId').value;
   if (await run(id ? sb.from('notes').update(row).eq('id', id) : sb.from('notes').insert(row))) { closeModal('noteModal'); toast('تم حفظ الملاحظة', 'ok'); await refresh(); }
 }
@@ -728,7 +858,7 @@ function deleteMember(id) {
   const m = mem(id); if (!m) return;
   if (id === S.me) { toast('لا يمكنك حذف حسابك أثناء استخدامه', 'err'); return; }
   if (m.isAdmin && S.team.filter(x => x.isAdmin).length === 1) { toast('لا يمكن حذف آخر مدير', 'err'); return; }
-  confirmBox('حذف العضو', 'سيُحذف ملف العضو وتصبح مهامه «غير محددة». حسابه يبقى في Supabase Authentication.', async () => {
+  confirmBox('حذف العضو', 'سيُحذف ملف العضو ويُزال من المهام المسندة إليه. حسابه يبقى في Supabase Authentication.', async () => {
     if (await run(sb.from('profiles').delete().eq('id', id))) { toast('تم حذف العضو'); await refresh(); }
   }, 'حذف');
 }
@@ -748,9 +878,12 @@ function toggleTheme() {
 const A = {
   view: el => setView(el.dataset.view), openSidebar: () => setSidebar(true), closeSidebar: () => setSidebar(false),
   unit: el => { S.filters.unit = S.filters.unit === el.dataset.unit ? 'ALL' : el.dataset.unit; if (!['board','table'].includes(S.view)) setView('board'); applyFilters(); },
-  newTask: el => openDrawer(null, {status: el.dataset.status}), openTask: el => openDrawer(el.dataset.id),
+  newTask: el => openDrawer(null, {status: el.dataset.status}),
+  openTask: el => { if (byId('portalModal').classList.contains('open')) closeModal('portalModal'); openDrawer(el.dataset.id); },
   goTask: el => { byId('notifWrap').classList.remove('open'); openDrawer(el.dataset.id); },
+  openPortal: el => openPortal(el.dataset.status), closePortal: () => closeModal('portalModal'),
   closeDrawer: () => closeDrawer(), startEdit, cancelEdit, saveTask, deleteTask, toggleSop: el => toggleSop(+el.dataset.index),
+  toggleAsg: el => { const id = el.dataset.id, i = D.assignees.indexOf(id); if (i >= 0) D.assignees.splice(i, 1); else if (D.assignees.length < 12) D.assignees.push(id); D.dirty = true; renderAssigneePicker(); },
   pickFiles: () => byId('fileInput').click(), removePending: el => { D.pending.splice(+el.dataset.i, 1); renderDrawerExtras(); },
   downloadAtt: el => downloadAtt(el.dataset.id), deleteAtt: el => deleteAtt(el.dataset.id),
   toggleNotif: () => byId('notifWrap').classList.toggle('open'),
@@ -761,19 +894,21 @@ const A = {
   today: () => { const n = new Date(); S.cal = new Date(n.getFullYear(), n.getMonth(), 1); S.calDay = n.getDate(); renderCalendar(); },
   selectDay: el => { S.calDay = +el.dataset.day; renderCalendar(); icons(); },
   newNote: () => openNote(), editNote: el => openNote(el.dataset.id), saveNote, closeNote: () => closeModal('noteModal'),
-  convertNote: el => convertNote(el.dataset.id),
+  convertNote: el => convertNote(el.dataset.id), togglePin: el => togglePin(el.dataset.id), react: el => react(el.dataset.id, el.dataset.e),
+  noteFilter: el => { S.noteFilter = el.dataset.f; renderNotes(); icons(); }, quickNote,
+  pickColor: el => { N.color = el.dataset.c; renderNoteStyle(); }, pickSticker: el => { N.sticker = el.dataset.s; renderNoteStyle(); },
   deleteNote: el => confirmBox('حذف الملاحظة', 'هل تريد حذف هذه الملاحظة نهائياً؟', async () => { if (await run(sb.from('notes').delete().eq('id', el.dataset.id))) { toast('تم الحذف'); await refresh(); } }, 'حذف'),
   editMember: el => openMember(el.dataset.id), saveMember, closeMember: () => closeModal('memberModal'), deleteMember: el => deleteMember(el.dataset.id),
   cfOk: () => { const f = confirmCb; confirmCb = null; closeModal('confirmModal'); if (f) f(); },
   cfCancel: () => { confirmCb = null; closeModal('confirmModal'); },
-  logout: () => logout(), toggleTheme, exportData,
+  logout: () => logout(), toggleTheme, exportData, toggleLang: () => setLang(LANG === 'ar' ? 'en' : 'ar'),
   togglePw: el => { const i = byId('loginPassword'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}"></i>`; icons(); }
 };
 document.addEventListener('click', e => {
   if (!e.target.closest('#notifWrap')) byId('notifWrap').classList.remove('open');
   const el = e.target.closest('[data-action]'); if (!el) return;
   const stop = e.target.closest('[data-stop]'); if (stop && el.contains(stop) && el !== stop) return;
-  const fn = A[el.dataset.action]; if (fn) { if (el.tagName === 'A') e.preventDefault(); fn(el, e); }
+  const fn = A[el.dataset.action]; if (fn) { fn(el, e); }
 });
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-change]'); if (!el) return;
@@ -785,9 +920,10 @@ let searchT = 0;
 document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.input === 'search') { clearTimeout(searchT); searchT = setTimeout(applyFilters, 160); } });
 byId('drawer').addEventListener('input', () => { D.dirty = true; });
 byId('drawer').addEventListener('change', e => { if (!e.target.matches('[data-change]')) D.dirty = true; });
+byId('quickNote').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); quickNote(); } });
 $$('[data-modal]').forEach(o => o.addEventListener('mousedown', e => { if (e.target === o && o.id !== 'confirmModal') closeModal(o.id); }));
 
-/* سحب وإفلات المهام (كانبان) */
+/* سحب وإفلات المهام */
 document.addEventListener('dragstart', e => { const c = e.target instanceof Element && e.target.closest('.task-card'); if (!c) return; S.dragId = c.dataset.id; e.dataTransfer.setData('text/plain', S.dragId); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
 document.addEventListener('dragend', () => { S.dragId = null; $$('.dragging').forEach(x => x.classList.remove('dragging')); $$('.drag-over').forEach(x => x.classList.remove('drag-over')); });
 document.addEventListener('dragover', e => {
@@ -834,12 +970,18 @@ document.addEventListener('keydown', e => {
   else if (e.key === '/') { e.preventDefault(); byId('taskSearchInput').focus(); }
 });
 
-/* تأثير الإضاءة عند مرور الماوس */
+/* تأثير الإضاءة عند مرور الماوس + شريط REC */
 let fxRaf = 0;
 document.addEventListener('mousemove', e => {
   const el = e.target instanceof Element ? e.target.closest('.fx') : null; if (!el || fxRaf) return;
   fxRaf = requestAnimationFrame(() => { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', (e.clientX - r.left) + 'px'); el.style.setProperty('--my', (e.clientY - r.top) + 'px'); fxRaf = 0; });
 }, {passive: true});
+setInterval(() => {
+  if (document.hidden) return; const d = new Date();
+  const s = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}:${pad(Math.floor(d.getMilliseconds() / 41.7))}`;
+  $$('[data-tc]').forEach(x => { x.textContent = s; });
+}, 83);
+let rsT = 0; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (S.me && S.view === 'calendar') renderCalendar(); }, 200); });
 
 /* خروج تلقائي عند الخمول */
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, {passive: true, capture: true}));
@@ -853,6 +995,7 @@ async function init() {
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
   const saved = store.get('askon_theme');
   document.documentElement.dataset.theme = (saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  LANG = store.get('askon_lang') === 'en' ? 'en' : 'ar'; applyLangStatic();
   byId('loginForm').addEventListener('submit', doLogin);
   setView('board'); icons();
   if (!window.supabase) return showLogin('تعذّر تحميل مكتبة Supabase. تحقق من الاتصال بالإنترنت.');

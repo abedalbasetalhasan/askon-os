@@ -11,11 +11,12 @@
 <link rel="apple-touch-icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js" defer></script>
 </head>
 <body class="auth-pending role-member">
@@ -23,8 +24,11 @@
 
 <!-- ============ LOGIN ============ -->
 <div class="login-overlay show" id="loginOverlay">
+  <div class="login-top"><span class="rec"><i class="rec-dot"></i>REC <span data-tc>00:00:00:00</span></span>
+    <button class="lang-btn" data-action="toggleLang" aria-label="English / عربي"><i data-lucide="globe"></i><span data-lang-label>EN</span></button></div>
   <form class="login-card" id="loginForm" novalidate>
-    <div class="login-brand"><img src="logo.png" class="logo-img lg-l" alt="AskON"><img src="logo-dark.png" class="logo-img lg-d" alt=""><div><div class="brand-name">AskON OS</div><div class="muted">تسجيل الدخول إلى نظام العمليات</div></div></div>
+    <div class="login-brand"><img src="logo-dark.png" class="logo-img" alt="AskON"><div><div class="brand-name">AskON OS</div><div class="login-tag">خليك عم تسأل</div></div></div>
+    <p class="muted">تسجيل الدخول إلى نظام العمليات</p>
     <label class="field"><span>البريد الإلكتروني</span><input type="email" id="loginEmail" class="input" autocomplete="username" maxlength="254" dir="ltr" required></label>
     <label class="field"><span>كلمة المرور</span>
       <span class="pw-wrap"><input type="password" id="loginPassword" class="input" autocomplete="current-password" maxlength="128" dir="ltr" required>
@@ -33,22 +37,23 @@
     <div class="login-error" id="loginError" role="alert" aria-live="polite"></div>
     <button type="submit" class="btn btn-primary btn-block" id="loginBtn">دخول</button>
   </form>
+  <div class="login-foot">من الفكرة حتى الإطار الأخير</div>
 </div>
 
 <!-- ============ APP ============ -->
 <div class="app" id="app">
   <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
-    <div class="sb-brand"><img src="logo.png" class="logo-img lg-l" alt="AskON"><img src="logo-dark.png" class="logo-img lg-d" alt=""><div class="sb-brand-text"><strong>AskON OS</strong><span>KEEP ON ASKING</span></div>
+    <div class="sb-brand"><img src="logo-dark.png" class="logo-img" alt="AskON"><div class="sb-brand-text"><strong>AskON OS</strong><span class="rec"><i class="rec-dot"></i><span data-tc>00:00:00:00</span></span></div>
       <button class="icon-btn only-mobile" data-action="closeSidebar" aria-label="إغلاق القائمة"><i data-lucide="x"></i></button></div>
     <nav class="sb-nav" aria-label="العروض">
-      <button class="nav-item active" data-action="view" data-view="board"><i data-lucide="layout-dashboard"></i><span>لوحة كانبان</span><em id="badgeKanban">0</em></button>
+      <button class="nav-item active" data-action="view" data-view="board"><i data-lucide="layout-dashboard"></i><span>لوح التخطيط</span><em id="badgeKanban">0</em></button>
       <button class="nav-item" data-action="view" data-view="table"><i data-lucide="list-checks"></i><span>جدول المهام</span></button>
       <button class="nav-item" data-action="view" data-view="calendar"><i data-lucide="calendar-days"></i><span>التقويم والتسليمات</span></button>
       <button class="nav-item" data-action="view" data-view="notes"><i data-lucide="sticky-note"></i><span>ملاحظات وأفكار</span><em id="badgeNotes">0</em></button>
       <button class="nav-item" data-action="view" data-view="team"><i data-lucide="users"></i><span>الفريق والوحدات</span></button>
     </nav>
     <div class="sb-label">وحدات العمل</div>
-    <div class="sb-units" id="sbUnits"></div>
+    <div class="sb-units" id="sbUnits" data-nt></div>
     <div class="sb-foot">
       <div class="me"><span class="av" id="meAvatar">?</span><div class="me-text"><strong id="meName">—</strong><span id="meRole">—</span></div></div>
       <div class="sb-foot-actions">
@@ -63,12 +68,13 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn only-mobile" data-action="openSidebar" aria-label="فتح القائمة"><i data-lucide="menu"></i></button>
-      <h1 id="viewTitle">لوحة كانبان</h1>
+      <h1 id="viewTitle">لوح التخطيط</h1>
       <label class="search"><i data-lucide="search"></i><input type="search" id="taskSearchInput" data-input="search" placeholder="بحث في المهام…  ( / )" maxlength="100" aria-label="بحث"></label>
       <div class="top-actions">
+        <button class="icon-btn lang-toggle" data-action="toggleLang" aria-label="English / عربي" title="English / عربي"><i data-lucide="globe"></i><span data-lang-label>EN</span></button>
         <div class="dropdown" id="notifWrap">
           <button class="icon-btn" data-action="toggleNotif" id="notifBtn" aria-label="التنبيهات" aria-haspopup="true"><i data-lucide="bell"></i><span class="dot-badge" id="notifBadge">0</span></button>
-          <div class="dropdown-menu" id="notifDropdown"><div class="dd-title">التنبيهات العاجلة</div><div id="notifList"></div></div>
+          <div class="dropdown-menu" id="notifDropdown"><div class="dd-title">التنبيهات العاجلة</div><div id="notifList" data-nt></div></div>
         </div>
         <button class="btn btn-primary" data-action="newTask"><i data-lucide="plus"></i><span class="hide-sm">مهمة جديدة</span><kbd class="hide-sm">N</kbd></button>
       </div>
@@ -95,10 +101,10 @@
       <!-- BOARD -->
       <section id="view-board" class="view active">
         <div class="kanban">
-          <div class="kanban-column" data-status="backlog"><div class="col-head"><span class="col-dot d-backlog"></span><strong>جديدة</strong><em id="count-backlog">0</em><button class="col-add" data-action="newTask" data-status="backlog" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" id="col-backlog"></div></div>
-          <div class="kanban-column" data-status="in_progress"><div class="col-head"><span class="col-dot d-progress"></span><strong>قيد التنفيذ</strong><em id="count-in_progress">0</em><button class="col-add" data-action="newTask" data-status="in_progress" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" id="col-in_progress"></div></div>
-          <div class="kanban-column" data-status="review"><div class="col-head"><span class="col-dot d-review"></span><strong>مراجعة الجودة</strong><em id="count-review">0</em><button class="col-add" data-action="newTask" data-status="review" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" id="col-review"></div></div>
-          <div class="kanban-column" data-status="completed"><div class="col-head"><span class="col-dot d-done"></span><strong>مكتملة</strong><em id="count-completed">0</em><button class="col-add" data-action="newTask" data-status="completed" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" id="col-completed"></div></div>
+          <div class="kanban-column" data-status="backlog"><div class="col-head"><span class="col-dot d-backlog"></span><strong>جديدة</strong><em id="count-backlog">0</em><button class="col-add" data-action="newTask" data-status="backlog" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" data-nt id="col-backlog"></div></div>
+          <div class="kanban-column" data-status="in_progress"><div class="col-head"><span class="col-dot d-progress"></span><strong>قيد التنفيذ</strong><em id="count-in_progress">0</em><button class="col-add" data-action="newTask" data-status="in_progress" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" data-nt id="col-in_progress"></div></div>
+          <div class="kanban-column" data-status="review"><div class="col-head"><span class="col-dot d-review"></span><strong>مراجعة الجودة</strong><em id="count-review">0</em><button class="col-add" data-action="newTask" data-status="review" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" data-nt id="col-review"></div></div>
+          <div class="kanban-column" data-status="completed"><div class="col-head"><span class="col-dot d-done"></span><strong>مكتملة</strong><em id="count-completed">0</em><button class="col-add" data-action="newTask" data-status="completed" aria-label="إضافة مهمة"><i data-lucide="plus"></i></button></div><div class="col-list" data-nt id="col-completed"></div></div>
         </div>
       </section>
 
@@ -106,7 +112,7 @@
       <section id="view-table" class="view">
         <div class="table-wrap"><table class="table">
           <thead><tr><th>المهمة</th><th>الوحدة</th><th>المسؤول</th><th>الأولوية</th><th>التسليم</th><th>الحالة</th></tr></thead>
-          <tbody id="tableBody"></tbody></table></div>
+          <tbody id="tableBody" data-nt></tbody></table></div>
       </section>
 
       <!-- CALENDAR -->
@@ -117,27 +123,29 @@
               <div class="cal-nav"><button class="icon-btn" data-action="nextMonth" aria-label="الشهر التالي"><i data-lucide="chevron-right"></i></button>
               <button class="btn btn-ghost sm" data-action="today">اليوم</button>
               <button class="icon-btn" data-action="prevMonth" aria-label="الشهر السابق"><i data-lucide="chevron-left"></i></button></div></div>
-            <div class="cal-dow"><span>الأحد</span><span>الاثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span><span>السبت</span></div>
-            <div class="cal-grid" id="calGrid"></div>
+            <div class="cal-dow" id="calDow" data-nt></div>
+            <div class="cal-grid" id="calGrid" data-nt></div>
           </div>
-          <div class="panel"><h3 id="dayTitle" class="panel-title">مهام اليوم</h3><div id="dayList"></div></div>
+          <div class="panel"><h3 id="dayTitle" class="panel-title">مهام اليوم</h3><div id="dayList" data-nt></div></div>
         </div>
       </section>
 
       <!-- NOTES -->
       <section id="view-notes" class="view">
-        <div class="view-head"><div><h2>الملاحظات وأفكار الحملات</h2><p class="muted">دوّن الأفكار بتنسيق غني وحوّلها إلى مهام بضغطة زر</p></div>
+        <div class="view-head"><div><h2>لوح الأفكار والملاحظات</h2><p class="muted">ألصق أفكارك كملصقات ملونة، ثبّتها، وتفاعل معها بالإيموجي</p></div>
           <button class="btn btn-primary" data-action="newNote"><i data-lucide="plus"></i><span>ملاحظة جديدة</span></button></div>
-        <div class="notes-grid" id="notesGrid"></div>
+        <div class="quick-note"><i data-lucide="sticky-note"></i><input type="text" id="quickNote" maxlength="200" placeholder="اكتب فكرة سريعة واضغط Enter…" aria-label="فكرة سريعة"><button class="btn btn-ghost sm" data-action="quickNote"><i data-lucide="plus"></i><span>إضافة</span></button></div>
+        <div class="nf-row" id="noteFilters" data-nt></div>
+        <div class="notes-grid" id="notesGrid" data-nt></div>
       </section>
 
       <!-- TEAM -->
       <section id="view-team" class="view">
         <div class="team-layout">
-          <div class="panel"><h3 class="panel-title">وحدات الأعمال</h3><div id="unitList"></div></div>
+          <div class="panel"><h3 class="panel-title">وحدات الأعمال</h3><div id="unitList" data-nt></div></div>
           <div class="panel"><h3 class="panel-title">أعضاء الفريق</h3>
             <p class="muted small">لإضافة عضو جديد: أنشئ حسابه من Supabase ← Authentication، وسيظهر هنا عند أول دخول له.</p>
-            <div class="team-grid" id="teamGrid"></div></div>
+            <div class="team-grid" id="teamGrid" data-nt></div></div>
         </div>
       </section>
     </div>
@@ -154,7 +162,7 @@
       <button class="icon-btn" data-action="closeDrawer" aria-label="إغلاق"><i data-lucide="x"></i></button></div></header>
   <div class="dw-body">
     <!-- عرض كامل للقراءة -->
-    <div id="dwViewPane"></div>
+    <div id="dwViewPane" data-nt></div>
     <!-- وضع التعديل -->
     <div id="dwEditPane" class="dw-pane" hidden>
       <label class="field" id="dwTemplateWrap"><span>قالب جاهز (اختياري)</span>
@@ -163,15 +171,15 @@
       <div class="dw-meta">
         <label class="field"><span><i data-lucide="circle-dot"></i>الحالة</span><select id="dwStatus" class="input sm"><option value="backlog">جديدة</option><option value="in_progress">قيد التنفيذ</option><option value="review">مراجعة الجودة</option><option value="completed">مكتملة</option></select></label>
         <label class="field"><span><i data-lucide="flag"></i>الأولوية</span><select id="dwPriority" class="input sm"><option value="urgent">عاجل جدًا</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">عادي</option></select></label>
-        <label class="field"><span><i data-lucide="user"></i>المسؤول</span><select id="dwAssignee" class="input sm"></select></label>
+        <div class="field span2"><span><i data-lucide="users"></i>المسؤولون (يمكن اختيار أكثر من شخص)</span><div class="asg" id="dwAssignees" data-nt></div></div>
         <label class="field"><span><i data-lucide="briefcase"></i>الوحدة</span><select id="dwUnit" class="input sm"><option value="strategy">الاستشارات الاستراتيجية</option><option value="creative">الإنتاج الإعلامي والإبداعي</option><option value="operations">إدارة المشاريع والعمليات</option><option value="events">تنظيم الفعاليات والتجارب</option><option value="language">الخدمات اللغوية والتواصل</option></select></label>
         <label class="field"><span><i data-lucide="calendar"></i>التسليم</span><input type="date" id="dwDue" class="input sm"></label>
         <label class="field"><span><i data-lucide="folder"></i>المشروع / العميل</span><input type="text" id="dwProject" class="input sm" maxlength="120"></label>
       </div>
       <div class="dw-sec"><h4>الوصف والمخرجات</h4><div id="dwEditor"></div></div>
     </div>
-    <div class="dw-sec" id="dwSop"></div>
-    <div class="dw-sec" id="dwAtt"></div>
+    <div class="dw-sec" id="dwSop" data-nt></div>
+    <div class="dw-sec" id="dwAtt" data-nt></div>
   </div>
   <footer class="dw-foot" id="dwFootView"><button class="btn btn-ghost" data-action="closeDrawer">إغلاق</button><button class="btn btn-primary" data-action="startEdit"><i data-lucide="pencil"></i><span>تعديل المهمة</span></button></footer>
   <footer class="dw-foot" id="dwFootEdit" hidden><button class="btn btn-ghost" data-action="cancelEdit">إلغاء</button><button class="btn btn-primary" id="dwSave" data-action="saveTask"><i data-lucide="check"></i><span>حفظ</span></button></footer>
@@ -185,9 +193,11 @@
     <input type="hidden" id="nId">
     <label class="field"><span>العنوان *</span><input type="text" id="nTitle" class="input" maxlength="200"></label>
     <div class="row2">
-      <label class="field"><span>اللون</span><select id="nColor" class="input"><option value="note-purple">أرجواني</option><option value="note-fuchsia">فوشيا</option><option value="note-gold">ذهبي</option></select></label>
       <label class="field"><span>الوحدة</span><select id="nUnit" class="input"><option value="strategy">استراتيجية</option><option value="creative">إبداع</option><option value="operations">عمليات</option><option value="events">فعاليات</option><option value="language">لغات</option></select></label>
+      <label class="check"><input type="checkbox" id="nPinned"><span>📌 تثبيت الملاحظة في الأعلى</span></label>
     </div>
+    <div class="field"><span>لون الملصق</span><div class="note-colors" id="nColors" data-nt></div></div>
+    <div class="field"><span>ملصق تفاعلي</span><div class="stickers" id="nStickers" data-nt></div></div>
     <div class="field"><span>المحتوى</span><div id="nEditor"></div></div>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" data-action="closeNote">إلغاء</button><button class="btn btn-primary" data-action="saveNote">حفظ</button></div>
@@ -206,6 +216,12 @@
     <label class="check"><input type="checkbox" id="mAdmin"><span>صلاحية «مدير نظام» (حذف المهام والملاحظات وإدارة الأعضاء)</span></label>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" data-action="closeMember">إلغاء</button><button class="btn btn-primary" data-action="saveMember">حفظ</button></div>
+</div></div>
+
+<!-- ============ PORTAL (كل مهام العمود) ============ -->
+<div class="modal-overlay" id="portalModal" data-modal><div class="modal-card portal" role="dialog" aria-modal="true" aria-labelledby="portalTitle">
+  <div class="modal-head"><h3 id="portalTitle" data-nt>—</h3><button class="icon-btn" data-action="closePortal" aria-label="إغلاق"><i data-lucide="x"></i></button></div>
+  <div class="modal-body" id="portalBody" data-nt></div>
 </div></div>
 
 <!-- ============ CONFIRM ============ -->
